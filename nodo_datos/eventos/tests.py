@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Deporte, Evento, EventoParticipante, Participante
+from .models import Deporte, Equipo, Evento, EventoParticipante, Participante
 
 
 class ApiDatosTestCase(TestCase):
@@ -171,3 +171,59 @@ class SaludApiTests(TestCase):
 
         self.assertEqual(datos["nodo"], "Capa de Datos")
         self.assertEqual(datos["base_de_datos"]["estado"], "ok")
+
+
+class EquiposApiTests(ApiDatosTestCase):
+    def setUp(self) -> None:
+        self.futbol = Deporte.objects.create(nombre="Fútbol")
+
+    def test_crear_equipo_con_fecha_en_texto_e_incluye_deporte(self) -> None:
+        respuesta = self.enviar(
+            "post",
+            "/api/equipos/",
+            {"nombre": "Leones", "deporte_id": self.futbol.id, "ciudad": "Quito", "fecha_fundacion": "2000-05-10"},
+        )
+
+        self.assertEqual(respuesta.status_code, 201)
+        datos = respuesta.json()
+        self.assertEqual(datos["deporte"], {"id": self.futbol.id, "nombre": "Fútbol"})
+        self.assertEqual(datos["fecha_fundacion"], "2000-05-10")
+
+    def test_filtra_por_nombre_sin_mayusculas_y_por_deporte(self) -> None:
+        tenis = Deporte.objects.create(nombre="Tenis")
+        Equipo.objects.create(nombre="Leones", deporte=self.futbol, ciudad="Quito")
+        Equipo.objects.create(nombre="Raquetas", deporte=tenis, ciudad="Cuenca")
+
+        por_nombre = self.client.get("/api/equipos/", {"nombre": "LEONES"}).json()
+        por_deporte = self.client.get("/api/equipos/", {"deporte": tenis.id}).json()
+
+        self.assertEqual([equipo["nombre"] for equipo in por_nombre], ["Leones"])
+        self.assertEqual([equipo["nombre"] for equipo in por_deporte], ["Raquetas"])
+
+    def test_actualizar_puede_borrar_la_fecha_de_fundacion(self) -> None:
+        equipo = Equipo.objects.create(nombre="Leones", deporte=self.futbol, ciudad="Quito")
+        self.enviar("patch", f"/api/equipos/{equipo.id}/", {"fecha_fundacion": "2001-01-01"})
+
+        respuesta = self.enviar("patch", f"/api/equipos/{equipo.id}/", {"fecha_fundacion": None})
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIsNone(respuesta.json()["fecha_fundacion"])
+
+    def test_nombre_duplicado_devuelve_400(self) -> None:
+        Equipo.objects.create(nombre="Leones", deporte=self.futbol, ciudad="Quito")
+
+        respuesta = self.enviar("post", "/api/equipos/", {"nombre": "Leones", "deporte_id": self.futbol.id, "ciudad": "X"})
+
+        self.assertEqual(respuesta.status_code, 400)
+
+    def test_no_se_borra_un_deporte_con_equipos(self) -> None:
+        Equipo.objects.create(nombre="Leones", deporte=self.futbol, ciudad="Quito")
+
+        self.assertEqual(self.client.delete(f"/api/deportes/{self.futbol.id}/").status_code, 400)
+        self.assertTrue(Equipo.objects.exists())
+
+    def test_eliminar_equipo(self) -> None:
+        equipo = Equipo.objects.create(nombre="Leones", deporte=self.futbol, ciudad="Quito")
+
+        self.assertEqual(self.client.delete(f"/api/equipos/{equipo.id}/").status_code, 204)
+        self.assertFalse(Equipo.objects.exists())

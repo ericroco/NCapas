@@ -1,6 +1,6 @@
 from typing import Any
 
-from .models import Deporte, Evento, EventoParticipante, Participante
+from .models import Deporte, Equipo, Evento, EventoParticipante, Participante
 
 
 def serializar_deporte(deporte: Deporte) -> dict[str, Any]:
@@ -59,4 +59,16 @@ def serializar_inscripcion(inscripcion: EventoParticipante) -> dict[str, Any]:
         },
         "numero_inscripcion": inscripcion.numero_inscripcion,
         "fecha_inscripcion": inscripcion.fecha_inscripcion,
+    }
+
+
+def serializar_equipo(equipo: Equipo) -> dict[str, Any]:
+    return {
+        "id": equipo.id,
+        "nombre": equipo.nombre,
+        "deporte_id": equipo.deporte_id,
+        "deporte": {"id": equipo.deporte.id, "nombre": equipo.deporte.nombre},
+        "ciudad": equipo.ciudad,
+        "fecha_fundacion": equipo.fecha_fundacion,
+        "fecha_creacion": equipo.fecha_creacion,
     }

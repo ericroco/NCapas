@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from itertools import count
 from typing import Any, Optional
 
@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .repositorios_remotos import (
     DeporteRepository,
+    EquipoRepository,
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
@@ -96,6 +97,10 @@ class DeporteService:
         if EventoRepository.get_by_deporte(deporte_id):
             raise ValidationError(
                 f"No se puede eliminar el deporte '{deporte['nombre']}' porque tiene eventos asociados"
+            )
+        if EquipoRepository.get_by_deporte(deporte_id):
+            raise ValidationError(
+                f"No se puede eliminar el deporte '{deporte['nombre']}' porque tiene equipos asociados"
             )
         return DeporteRepository.delete(deporte_id)
 
@@ -313,3 +318,69 @@ class InscripcionService:
             if candidato not in usados:
                 return candidato
         raise ValidationError("No se pudo generar un número de inscripción")
+
+
+def fecha_fundacion_valida(fecha_fundacion: Any) -> Optional[date]:
+    if fecha_fundacion in (None, ""):
+        return None
+    if isinstance(fecha_fundacion, datetime) or not isinstance(fecha_fundacion, date):
+        raise ValidationError("La fecha de fundación debe tener un formato válido (AAAA-MM-DD)")
+    if fecha_fundacion > timezone.localdate():
+        raise ValidationError("La fecha de fundación no puede estar en el futuro")
+    return fecha_fundacion
+
+
+class EquipoService:
+    @staticmethod
+    def obtener_todos(deporte: Optional[str] = None) -> list[Registro]:
+        return EquipoRepository.get_by_deporte(deporte) if deporte else EquipoRepository.get_all()
+
+    @staticmethod
+    def obtener_por_id(equipo_id: int) -> Optional[Registro]:
+        return EquipoRepository.get_by_id(equipo_id)
+
+    @staticmethod
+    def crear(
+        nombre: Optional[str] = None,
+        deporte_id: Optional[int] = None,
+        ciudad: Optional[str] = None,
+        fecha_fundacion: Any = None,
+    ) -> Registro:
+        datos = EquipoService.datos_validados(nombre, deporte_id, ciudad, fecha_fundacion)
+        EquipoService.validar_nombre_unico(datos["nombre"])
+        return EquipoRepository.create(**datos)
+
+    @staticmethod
+    def actualizar(
+        equipo_id: int,
+        nombre: Optional[str] = None,
+        deporte_id: Optional[int] = None,
+        ciudad: Optional[str] = None,
+        fecha_fundacion: Any = None,
+    ) -> Registro:
+        equipo = registro_existente(EquipoRepository, equipo_id, "el equipo")
+        datos = EquipoService.datos_validados(nombre, deporte_id, ciudad, fecha_fundacion)
+        EquipoService.validar_nombre_unico(datos["nombre"], excluir_id=equipo["id"])
+        return EquipoRepository.update(equipo, **datos)
+
+    @staticmethod
+    def eliminar(equipo_id: int) -> bool:
+        registro_existente(EquipoRepository, equipo_id, "el equipo")
+        return EquipoRepository.delete(equipo_id)
+
+    @staticmethod
+    def datos_validados(
+        nombre: Optional[str], deporte_id: Optional[int], ciudad: Optional[str], fecha_fundacion: Any
+    ) -> Registro:
+        return {
+            "nombre": texto_obligatorio(nombre, "El nombre del equipo es obligatorio"),
+            "deporte_id": registro_existente(DeporteRepository, deporte_id, "el deporte")["id"],
+            "ciudad": texto_obligatorio(ciudad, "La ciudad del equipo es obligatoria"),
+            "fecha_fundacion": fecha_fundacion_valida(fecha_fundacion),
+        }
+
+    @staticmethod
+    def validar_nombre_unico(nombre: str, excluir_id: Optional[int] = None) -> None:
+        existente = EquipoRepository.get_by_nombre(nombre)
+        if existente and existente["id"] != excluir_id:
+            raise ValidationError(f"Ya existe un equipo con el nombre '{nombre}'")

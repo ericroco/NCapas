@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -10,11 +10,12 @@ from django.utils import timezone
 from .comunicacion import NodoNoDisponible
 from .repositorios_remotos import (
     DeporteRepository,
+    EquipoRepository,
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
 )
-from .services import DeporteService, EventoService, InscripcionService, ParticipanteService
+from .services import DeporteService, EquipoService, EventoService, InscripcionService, ParticipanteService
 
 
 def en_dias(dias: int) -> datetime:
@@ -347,3 +348,109 @@ class ApiNegocioTests(SimpleTestCase):
     @patch.object(EventoService, "obtener_abiertos_a_inscripcion", return_value=[{"id": 3}])
     def test_eventos_abiertos(self, _abiertos: MagicMock) -> None:
         self.assertEqual(self.client.get("/api/eventos/abiertos/").json(), [{"id": 3}])
+
+
+FUTBOL = {"id": 1, "nombre": "Fútbol"}
+
+
+def un_equipo(**cambios: Any) -> dict[str, Any]:
+    return {"id": 5, "nombre": "Leones", "deporte_id": 1, "ciudad": "Quito", "fecha_fundacion": None, **cambios}
+
+
+@patch.object(DeporteRepository, "get_by_id", return_value=FUTBOL)
+class EquipoServiceTests(SimpleTestCase):
+    @patch.object(EquipoRepository, "create", side_effect=lambda **datos: {"id": 5, **datos})
+    @patch.object(EquipoRepository, "get_by_nombre", return_value=None)
+    def test_crear_limpia_espacios(self, _buscar: MagicMock, crear: MagicMock, _deporte: MagicMock) -> None:
+        EquipoService.crear(nombre="  Leones ", deporte_id=1, ciudad=" Quito ", fecha_fundacion=date(2000, 5, 10))
+
+        crear.assert_called_once_with(
+            nombre="Leones", deporte_id=1, ciudad="Quito", fecha_fundacion=date(2000, 5, 10)
+        )
+
+    def test_nombre_y_ciudad_son_obligatorios(self, _deporte: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "El nombre del equipo es obligatorio"):
+            EquipoService.crear(nombre="  ", deporte_id=1, ciudad="Quito")
+        with self.assertRaisesMessage(ValidationError, "La ciudad del equipo es obligatoria"):
+            EquipoService.crear(nombre="Leones", deporte_id=1, ciudad="")
+
+    def test_deporte_inexistente_falla(self, deporte: MagicMock) -> None:
+        deporte.return_value = None
+        with self.assertRaisesMessage(ValidationError, "No se encontró el deporte"):
+            EquipoService.crear(nombre="Leones", deporte_id=99, ciudad="Quito")
+
+    @patch.object(EquipoRepository, "get_by_nombre", return_value=un_equipo(id=8))
+    def test_nombre_repetido_falla(self, _buscar: MagicMock, _deporte: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "Ya existe un equipo con el nombre 'leones'"):
+            EquipoService.crear(nombre="leones", deporte_id=1, ciudad="Quito")
+
+    @patch.object(EquipoRepository, "get_by_nombre", return_value=None)
+    def test_fecha_de_fundacion_futura_o_invalida_falla(self, _buscar: MagicMock, _deporte: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "no puede estar en el futuro"):
+            EquipoService.crear(
+                nombre="Leones", deporte_id=1, ciudad="Quito", fecha_fundacion=timezone.localdate() + timedelta(days=1)
+            )
+        with self.assertRaisesMessage(ValidationError, "formato válido"):
+            EquipoService.crear(nombre="Leones", deporte_id=1, ciudad="Quito", fecha_fundacion="ayer")
+
+    @patch.object(EquipoRepository, "update", side_effect=lambda objeto, **cambios: {**objeto, **cambios})
+    @patch.object(EquipoRepository, "get_by_nombre", return_value=un_equipo())
+    @patch.object(EquipoRepository, "get_by_id", return_value=un_equipo(fecha_fundacion=date(2000, 1, 1)))
+    def test_actualizar_conserva_su_nombre_y_puede_borrar_la_fecha(self, *_simulados: MagicMock) -> None:
+        actualizado = EquipoService.actualizar(5, nombre="Leones", deporte_id=1, ciudad="Cuenca", fecha_fundacion=None)
+
+        self.assertEqual(actualizado["ciudad"], "Cuenca")
+        self.assertIsNone(actualizado["fecha_fundacion"])
+
+    @patch.object(EquipoRepository, "get_by_nombre", return_value=un_equipo(id=8, nombre="Tigres"))
+    @patch.object(EquipoRepository, "get_by_id", return_value=un_equipo())
+    def test_actualizar_con_nombre_de_otro_equipo_falla(self, *_simulados: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "Ya existe un equipo"):
+            EquipoService.actualizar(5, nombre="Tigres", deporte_id=1, ciudad="Quito")
+
+    @patch.object(EquipoRepository, "get_by_id", return_value=None)
+    def test_eliminar_inexistente_falla(self, _obtener: MagicMock, _deporte: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "No se encontró el equipo"):
+            EquipoService.eliminar(99)
+
+    @patch.object(EquipoRepository, "get_by_deporte", return_value=[un_equipo()])
+    @patch.object(EquipoRepository, "get_all")
+    def test_listar_por_deporte(self, listar: MagicMock, por_deporte: MagicMock, _deporte: MagicMock) -> None:
+        self.assertEqual(EquipoService.obtener_todos(deporte="1"), [un_equipo()])
+        por_deporte.assert_called_once_with("1")
+        listar.assert_not_called()
+
+
+class DeporteConEquiposTests(SimpleTestCase):
+    @patch.object(DeporteRepository, "delete")
+    @patch.object(EquipoRepository, "get_by_deporte", return_value=[un_equipo()])
+    @patch.object(EventoRepository, "get_by_deporte", return_value=[])
+    @patch.object(DeporteRepository, "get_by_id", return_value=FUTBOL)
+    def test_no_elimina_deporte_con_equipos(self, *simulados: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "tiene equipos asociados"):
+            DeporteService.eliminar(1)
+        simulados[-1].assert_not_called()
+
+    @patch.object(DeporteRepository, "delete", return_value=True)
+    @patch.object(EquipoRepository, "get_by_deporte", return_value=[])
+    @patch.object(EventoRepository, "get_by_deporte", return_value=[])
+    @patch.object(DeporteRepository, "get_by_id", return_value=FUTBOL)
+    def test_elimina_deporte_sin_eventos_ni_equipos(self, *_simulados: MagicMock) -> None:
+        self.assertTrue(DeporteService.eliminar(1))
+
+
+class ApiEquiposTests(SimpleTestCase):
+    @patch.object(EquipoService, "crear", side_effect=lambda **datos: {"id": 5, **datos})
+    def test_post_convierte_fecha_de_fundacion(self, crear: MagicMock) -> None:
+        cuerpo = json.dumps({"nombre": "Leones", "deporte_id": 1, "ciudad": "Quito", "fecha_fundacion": "2000-05-10"})
+
+        respuesta = self.client.post("/api/equipos/", data=cuerpo, content_type="application/json")
+
+        self.assertEqual(respuesta.status_code, 201)
+        self.assertEqual(crear.call_args.kwargs["fecha_fundacion"], date(2000, 5, 10))
+
+    @patch.object(EquipoService, "obtener_todos", return_value=[])
+    def test_get_pasa_el_filtro_de_deporte(self, listar: MagicMock) -> None:
+        self.client.get("/api/equipos/", {"deporte": "1"})
+
+        listar.assert_called_once_with(deporte="1")

@@ -83,3 +83,11 @@ class InscripcionService(ServicioRemoto):
     @classmethod
     def obtener_por_participante(cls, participante_id: int) -> list[Registro]:
         return cls.obtener_todos(participante=participante_id)
+
+
+class EquipoService(ServicioRemoto):
+    recurso = "equipos"
+
+    @classmethod
+    def obtener_por_deporte(cls, deporte_id: int) -> list[Registro]:
+        return cls.obtener_todos(deporte=deporte_id)

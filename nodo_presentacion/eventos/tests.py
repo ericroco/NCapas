@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -9,7 +9,7 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from .comunicacion import ClienteHttp, NodoNoDisponible
-from .servicios_remotos import DeporteService, EventoService, InscripcionService, ParticipanteService
+from .servicios_remotos import DeporteService, EquipoService, EventoService, InscripcionService, ParticipanteService
 
 
 def en_dias(dias: int) -> datetime:
@@ -319,3 +319,82 @@ class ServiciosRemotosTests(SimpleTestCase):
     def test_listas_vacias_cuando_no_hay_respuesta(self, _obtener: MagicMock) -> None:
         self.assertEqual(EventoService.obtener_proximos(), [])
         self.assertEqual(EventoService.obtener_abiertos_a_inscripcion(), [])
+
+
+def un_equipo(**cambios: Any) -> dict[str, Any]:
+    return {
+        "id": 5,
+        "nombre": "Leones",
+        "deporte_id": 1,
+        "deporte": {"id": 1, "nombre": "Fútbol"},
+        "ciudad": "Quito",
+        "fecha_fundacion": date(2000, 5, 10),
+        "fecha_creacion": timezone.now(),
+        **cambios,
+    }
+
+
+@patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
+class EquipoVistasTests(SimpleTestCase):
+    @patch.object(EquipoService, "obtener_todos", return_value=[un_equipo(), un_equipo(id=6, nombre="Tigres")])
+    def test_lista_muestra_equipos(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.get("/equipos/")
+
+        self.assertContains(respuesta, "Tigres")
+        self.assertContains(respuesta, "10/05/2000")
+        self.assertContains(respuesta, "/equipos/6/editar/")
+
+    @patch.object(EquipoService, "crear", return_value=un_equipo())
+    def test_crear_envia_los_datos_a_la_capa_de_negocio(self, crear: MagicMock, _deportes: MagicMock) -> None:
+        respuesta = self.client.post(
+            "/equipos/crear/", {"nombre": "Leones", "deporte_id": "1", "ciudad": "Quito", "fecha_fundacion": "2000-05-10"}
+        )
+
+        crear.assert_called_once_with(nombre="Leones", deporte_id=1, ciudad="Quito", fecha_fundacion=date(2000, 5, 10))
+        self.assertRedirects(respuesta, "/equipos/", fetch_redirect_response=False)
+        self.assertIn('Equipo "Leones" creado exitosamente.', mensajes(respuesta))
+
+    @patch.object(EquipoService, "crear", side_effect=ValidationError("Ya existe un equipo con el nombre 'Leones'"))
+    def test_crear_muestra_el_error_de_negocio(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.post("/equipos/crear/", {"nombre": "Leones", "deporte_id": "1", "ciudad": "Quito"})
+
+        self.assertContains(respuesta, "Ya existe un equipo con el nombre")
+
+    @patch.object(EquipoService, "crear")
+    def test_deporte_no_listado_no_llama_al_servicio(self, crear: MagicMock, _deportes: MagicMock) -> None:
+        respuesta = self.client.post("/equipos/crear/", {"nombre": "Leones", "deporte_id": "99", "ciudad": "Quito"})
+
+        self.assertEqual(respuesta.status_code, 200)
+        crear.assert_not_called()
+
+    @patch.object(EquipoService, "actualizar", return_value=un_equipo())
+    @patch.object(EquipoService, "obtener_por_id", return_value=un_equipo())
+    def test_editar_precarga_y_actualiza(self, _obtener: MagicMock, actualizar: MagicMock, _deportes: MagicMock) -> None:
+        formulario = self.client.get("/equipos/5/editar/")
+        self.assertContains(formulario, 'value="Leones"')
+        self.assertContains(formulario, 'value="2000-05-10"')
+
+        self.client.post("/equipos/5/editar/", {"nombre": "Leones", "deporte_id": "1", "ciudad": "Cuenca"})
+
+        actualizar.assert_called_once_with(5, nombre="Leones", deporte_id=1, ciudad="Cuenca", fecha_fundacion=None)
+
+    @patch.object(EquipoService, "eliminar", return_value=True)
+    @patch.object(EquipoService, "obtener_por_id", return_value=un_equipo())
+    def test_eliminar_pasa_por_la_capa_de_negocio(self, _obtener: MagicMock, eliminar: MagicMock, _d: MagicMock) -> None:
+        self.assertContains(self.client.get("/equipos/5/eliminar/"), "Leones")
+
+        respuesta = self.client.post("/equipos/5/eliminar/")
+
+        eliminar.assert_called_once_with(5)
+        self.assertRedirects(respuesta, "/equipos/", fetch_redirect_response=False)
+
+    @patch.object(EquipoService, "obtener_por_id", return_value=un_equipo())
+    def test_detalle_muestra_el_equipo(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.get("/equipos/5/")
+
+        self.assertContains(respuesta, "Quito")
+        self.assertContains(respuesta, "Fútbol")
+
+    @patch.object(EquipoService, "obtener_por_id", return_value=None)
+    def test_detalle_inexistente_devuelve_404(self, *_simulados: MagicMock) -> None:
+        self.assertEqual(self.client.get("/equipos/9/").status_code, 404)
