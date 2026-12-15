@@ -1,0 +1,10 @@
+<form method="post" class="mt-4">
+    {% csrf_token %}
+    {% for campo in form %}
+        {% include "eventos/_campo.html" %}
+    {% endfor %}
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+        <a href="{{ url_cancelar }}" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary">{% if editando %}Actualizar{% else %}{{ texto_boton|default:"Crear" }}{% endif %}</button>
+    </div>
+</form>

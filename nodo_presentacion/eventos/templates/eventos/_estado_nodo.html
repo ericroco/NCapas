@@ -1,0 +1,9 @@
+{% if estado == "ok" %}
+    <span class="badge bg-success">En línea</span>
+{% elif estado == "caído" %}
+    <span class="badge bg-danger">Caído</span>
+{% elif estado %}
+    <span class="badge bg-warning text-dark">{{ estado|capfirst }}</span>
+{% else %}
+    <span class="badge bg-secondary">Sin información</span>
+{% endif %}

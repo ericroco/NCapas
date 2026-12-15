@@ -1,0 +1,14 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Nueva Inscripción - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h1>Inscribir Participante</h1>
+        <p class="text-muted">Solo aparecen los eventos próximos que todavía tienen cupo disponible.</p>
+        {% url 'eventos:lista_inscripciones' as url_cancelar %}
+        {% include "eventos/_formulario.html" with texto_boton="Inscribir" %}
+    </div>
+</div>
+{% endblock %}

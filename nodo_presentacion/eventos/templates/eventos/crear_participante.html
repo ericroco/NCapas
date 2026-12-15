@@ -1,0 +1,13 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}{% if editando %}Editar{% else %}Crear{% endif %} Participante - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h1>{% if editando %}Editar Participante{% else %}Crear Nuevo Participante{% endif %}</h1>
+        {% url 'eventos:lista_participantes' as url_cancelar %}
+        {% include "eventos/_formulario.html" %}
+    </div>
+</div>
+{% endblock %}

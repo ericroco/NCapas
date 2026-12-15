@@ -1,0 +1,315 @@
+from datetime import datetime
+from itertools import count
+from typing import Any, Optional
+
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.utils import timezone
+
+from .repositorios_remotos import (
+    DeporteRepository,
+    EventoRepository,
+    InscripcionRepository,
+    ParticipanteRepository,
+    RepositorioRemoto,
+)
+
+Registro = dict[str, Any]
+FORMATO_NUMERO_INSCRIPCION = "EV{evento:03d}-{secuencia:04d}"
+LONGITUD_MAXIMA_NUMERO_INSCRIPCION = 50
+CANTIDAD_EVENTOS_PROXIMOS = 5
+
+
+def texto_obligatorio(valor: Optional[str], mensaje: str) -> str:
+    limpio = (valor or "").strip()
+    if not limpio:
+        raise ValidationError(mensaje)
+    return limpio
+
+
+def texto_opcional(valor: Optional[str]) -> Optional[str]:
+    limpio = (valor or "").strip()
+    return limpio or None
+
+
+def registro_existente(repositorio: type[RepositorioRemoto], objeto_id: Any, entidad: str) -> Registro:
+    registro = repositorio.get_by_id(objeto_id) if objeto_id else None
+    if registro is None:
+        raise ValidationError(f"No se encontró {entidad} con ID {objeto_id}")
+    return registro
+
+
+def fecha_valida(fecha: Any) -> datetime:
+    if not isinstance(fecha, datetime):
+        raise ValidationError("La fecha del evento es obligatoria y debe tener un formato válido")
+    return fecha
+
+
+def cupo_valido(cupo_maximo: Any) -> Optional[int]:
+    if cupo_maximo in (None, ""):
+        return None
+    if isinstance(cupo_maximo, bool) or not isinstance(cupo_maximo, int) or cupo_maximo < 1:
+        raise ValidationError("El cupo máximo debe ser un número entero mayor que cero")
+    return cupo_maximo
+
+
+def mismo_minuto(primera: datetime, segunda: datetime) -> bool:
+    return primera.replace(second=0, microsecond=0) == segunda.replace(second=0, microsecond=0)
+
+
+def esta_abierto_a_inscripcion(evento: Registro) -> bool:
+    cupo = evento["cupo_maximo"]
+    return evento["fecha"] >= timezone.now() and (cupo is None or evento["total_inscritos"] < cupo)
+
+
+def con_estado_inscripcion(evento: Optional[Registro]) -> Optional[Registro]:
+    if evento is None:
+        return None
+    return {**evento, "inscripcion_abierta": esta_abierto_a_inscripcion(evento)}
+
+
+class DeporteService:
+    @staticmethod
+    def obtener_todos() -> list[Registro]:
+        return DeporteRepository.get_all()
+
+    @staticmethod
+    def obtener_por_id(deporte_id: int) -> Optional[Registro]:
+        return DeporteRepository.get_by_id(deporte_id)
+
+    @staticmethod
+    def crear(nombre: Optional[str] = None, descripcion: Optional[str] = None) -> Registro:
+        nombre_limpio = texto_obligatorio(nombre, "El nombre del deporte es obligatorio")
+        DeporteService.validar_nombre_unico(nombre_limpio)
+        return DeporteRepository.create(nombre=nombre_limpio, descripcion=texto_opcional(descripcion))
+
+    @staticmethod
+    def actualizar(deporte_id: int, nombre: Optional[str] = None, descripcion: Optional[str] = None) -> Registro:
+        deporte = registro_existente(DeporteRepository, deporte_id, "el deporte")
+        nombre_limpio = texto_obligatorio(nombre, "El nombre del deporte no puede estar vacío")
+        DeporteService.validar_nombre_unico(nombre_limpio, excluir_id=deporte["id"])
+        return DeporteRepository.update(deporte, nombre=nombre_limpio, descripcion=texto_opcional(descripcion))
+
+    @staticmethod
+    def eliminar(deporte_id: int) -> bool:
+        deporte = registro_existente(DeporteRepository, deporte_id, "el deporte")
+        if EventoRepository.get_by_deporte(deporte_id):
+            raise ValidationError(
+                f"No se puede eliminar el deporte '{deporte['nombre']}' porque tiene eventos asociados"
+            )
+        return DeporteRepository.delete(deporte_id)
+
+    @staticmethod
+    def validar_nombre_unico(nombre: str, excluir_id: Optional[int] = None) -> None:
+        existente = DeporteRepository.get_by_nombre(nombre)
+        if existente and existente["id"] != excluir_id:
+            raise ValidationError(f"Ya existe un deporte con el nombre '{nombre}'")
+
+
+class ParticipanteService:
+    @staticmethod
+    def obtener_todos() -> list[Registro]:
+        return ParticipanteRepository.get_all()
+
+    @staticmethod
+    def obtener_por_id(participante_id: int) -> Optional[Registro]:
+        return ParticipanteRepository.get_by_id(participante_id)
+
+    @staticmethod
+    def crear(
+        nombre: Optional[str] = None,
+        apellido: Optional[str] = None,
+        email: Optional[str] = None,
+        telefono: Optional[str] = None,
+    ) -> Registro:
+        datos = ParticipanteService.datos_validados(nombre, apellido, email, telefono)
+        ParticipanteService.validar_email_unico(datos["email"])
+        return ParticipanteRepository.create(**datos)
+
+    @staticmethod
+    def actualizar(
+        participante_id: int,
+        nombre: Optional[str] = None,
+        apellido: Optional[str] = None,
+        email: Optional[str] = None,
+        telefono: Optional[str] = None,
+    ) -> Registro:
+        participante = registro_existente(ParticipanteRepository, participante_id, "el participante")
+        datos = ParticipanteService.datos_validados(nombre, apellido, email, telefono)
+        ParticipanteService.validar_email_unico(datos["email"], excluir_id=participante["id"])
+        return ParticipanteRepository.update(participante, **datos)
+
+    @staticmethod
+    def eliminar(participante_id: int) -> bool:
+        participante = registro_existente(ParticipanteRepository, participante_id, "el participante")
+        ahora = timezone.now()
+        vigentes = [
+            inscripcion
+            for inscripcion in InscripcionRepository.get_by_participante(participante_id)
+            if inscripcion["evento"]["fecha"] >= ahora
+        ]
+        if vigentes:
+            raise ValidationError(
+                f"No se puede eliminar a '{participante['nombre_completo']}' porque está inscrito en "
+                f"{len(vigentes)} evento(s) próximo(s). Anule primero esas inscripciones"
+            )
+        return ParticipanteRepository.delete(participante_id)
+
+    @staticmethod
+    def datos_validados(
+        nombre: Optional[str], apellido: Optional[str], email: Optional[str], telefono: Optional[str]
+    ) -> Registro:
+        datos = {
+            "nombre": texto_obligatorio(nombre, "El nombre es obligatorio"),
+            "apellido": texto_obligatorio(apellido, "El apellido es obligatorio"),
+            "email": texto_obligatorio(email, "El email es obligatorio").lower(),
+            "telefono": texto_opcional(telefono),
+        }
+        try:
+            validate_email(datos["email"])
+        except ValidationError as error:
+            raise ValidationError("El email no tiene un formato válido") from error
+        return datos
+
+    @staticmethod
+    def validar_email_unico(email: str, excluir_id: Optional[int] = None) -> None:
+        existente = ParticipanteRepository.get_by_email(email)
+        if existente and existente["id"] != excluir_id:
+            raise ValidationError(f"Ya existe un participante con el email '{email}'")
+
+
+class EventoService:
+    @staticmethod
+    def obtener_todos(deporte: Optional[str] = None) -> list[Registro]:
+        eventos = EventoRepository.get_by_deporte(deporte) if deporte else EventoRepository.get_all()
+        return [con_estado_inscripcion(evento) for evento in eventos]
+
+    @staticmethod
+    def obtener_por_id(evento_id: int) -> Optional[Registro]:
+        return con_estado_inscripcion(EventoRepository.get_by_id(evento_id))
+
+    @staticmethod
+    def obtener_proximos(limite: Optional[int] = CANTIDAD_EVENTOS_PROXIMOS) -> list[Registro]:
+        proximos = sorted(EventoRepository.get_futuros(), key=lambda evento: evento["fecha"])[:limite]
+        return [con_estado_inscripcion(evento) for evento in proximos]
+
+    @staticmethod
+    def obtener_abiertos_a_inscripcion() -> list[Registro]:
+        return [evento for evento in EventoService.obtener_proximos(limite=None) if evento["inscripcion_abierta"]]
+
+    @staticmethod
+    def crear(
+        nombre: Optional[str] = None,
+        deporte_id: Optional[int] = None,
+        fecha: Any = None,
+        lugar: Optional[str] = None,
+        descripcion: Optional[str] = None,
+        cupo_maximo: Any = None,
+    ) -> Registro:
+        datos = EventoService.datos_validados(nombre, deporte_id, lugar, descripcion, cupo_maximo)
+        fecha_evento = fecha_valida(fecha)
+        if fecha_evento < timezone.now():
+            raise ValidationError("No se pueden crear eventos en el pasado")
+        return EventoRepository.create(fecha=fecha_evento, **datos)
+
+    @staticmethod
+    def actualizar(
+        evento_id: int,
+        nombre: Optional[str] = None,
+        deporte_id: Optional[int] = None,
+        fecha: Any = None,
+        lugar: Optional[str] = None,
+        descripcion: Optional[str] = None,
+        cupo_maximo: Any = None,
+    ) -> Registro:
+        evento = registro_existente(EventoRepository, evento_id, "el evento")
+        datos = EventoService.datos_validados(nombre, deporte_id, lugar, descripcion, cupo_maximo)
+        fecha_evento = fecha_valida(fecha)
+        if not mismo_minuto(fecha_evento, evento["fecha"]) and fecha_evento < timezone.now():
+            raise ValidationError("No se puede cambiar la fecha del evento al pasado")
+        if datos["cupo_maximo"] is not None and datos["cupo_maximo"] < evento["total_inscritos"]:
+            raise ValidationError(
+                f"El cupo máximo no puede ser menor que los {evento['total_inscritos']} participantes ya inscritos"
+            )
+        return EventoRepository.update(evento, fecha=fecha_evento, **datos)
+
+    @staticmethod
+    def eliminar(evento_id: int) -> bool:
+        registro_existente(EventoRepository, evento_id, "el evento")
+        return EventoRepository.delete(evento_id)
+
+    @staticmethod
+    def datos_validados(
+        nombre: Optional[str],
+        deporte_id: Optional[int],
+        lugar: Optional[str],
+        descripcion: Optional[str],
+        cupo_maximo: Any,
+    ) -> Registro:
+        return {
+            "nombre": texto_obligatorio(nombre, "El nombre del evento es obligatorio"),
+            "deporte_id": registro_existente(DeporteRepository, deporte_id, "el deporte")["id"],
+            "lugar": texto_obligatorio(lugar, "El lugar del evento es obligatorio"),
+            "descripcion": texto_opcional(descripcion),
+            "cupo_maximo": cupo_valido(cupo_maximo),
+        }
+
+
+class InscripcionService:
+    @staticmethod
+    def obtener_todos(evento: Optional[str] = None, participante: Optional[str] = None) -> list[Registro]:
+        filtros = {"evento": evento, "participante": participante}
+        return InscripcionRepository.get_all(**{clave: valor for clave, valor in filtros.items() if valor})
+
+    @staticmethod
+    def obtener_por_id(inscripcion_id: int) -> Optional[Registro]:
+        return InscripcionRepository.get_by_id(inscripcion_id)
+
+    @staticmethod
+    def crear(
+        evento_id: Optional[int] = None,
+        participante_id: Optional[int] = None,
+        numero_inscripcion: Optional[str] = None,
+    ) -> Registro:
+        evento = registro_existente(EventoRepository, evento_id, "el evento")
+        participante = registro_existente(ParticipanteRepository, participante_id, "el participante")
+        if evento["fecha"] < timezone.now():
+            raise ValidationError("No se pueden inscribir participantes a eventos pasados")
+        inscripciones = InscripcionRepository.get_by_evento(evento["id"])
+        if any(inscripcion["participante_id"] == participante["id"] for inscripcion in inscripciones):
+            raise ValidationError(
+                f"El participante '{participante['nombre_completo']}' ya está inscrito en este evento"
+            )
+        cupo = evento["cupo_maximo"]
+        if cupo is not None and len(inscripciones) >= cupo:
+            raise ValidationError(f"El evento '{evento['nombre']}' alcanzó su cupo máximo de {cupo} participantes")
+        return InscripcionRepository.create(
+            evento_id=evento["id"],
+            participante_id=participante["id"],
+            numero_inscripcion=InscripcionService.numero_para(evento["id"], numero_inscripcion, inscripciones),
+        )
+
+    @staticmethod
+    def eliminar(inscripcion_id: int) -> bool:
+        inscripcion = registro_existente(InscripcionRepository, inscripcion_id, "la inscripción")
+        if inscripcion["evento"]["fecha"] < timezone.now():
+            raise ValidationError("No se puede anular la inscripción de un evento que ya se realizó")
+        return InscripcionRepository.delete(inscripcion_id)
+
+    @staticmethod
+    def numero_para(evento_id: int, numero_solicitado: Optional[str], inscripciones: list[Registro]) -> str:
+        usados = {inscripcion["numero_inscripcion"] for inscripcion in inscripciones}
+        numero_limpio = texto_opcional(numero_solicitado)
+        if numero_limpio:
+            if len(numero_limpio) > LONGITUD_MAXIMA_NUMERO_INSCRIPCION:
+                raise ValidationError(
+                    f"El número de inscripción no puede superar {LONGITUD_MAXIMA_NUMERO_INSCRIPCION} caracteres"
+                )
+            if numero_limpio in usados:
+                raise ValidationError(f"El número de inscripción '{numero_limpio}' ya está asignado en este evento")
+            return numero_limpio
+        for secuencia in count(len(inscripciones) + 1):
+            candidato = FORMATO_NUMERO_INSCRIPCION.format(evento=evento_id, secuencia=secuencia)
+            if candidato not in usados:
+                return candidato
+        raise ValidationError("No se pudo generar un número de inscripción")

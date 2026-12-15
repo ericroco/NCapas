@@ -1,0 +1,101 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Detalle de Evento - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h1>{{ evento.nombre }} {% include "eventos/_estado_inscripcion.html" %}</h1>
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title">Información del Evento</h5>
+                <p><strong>Deporte:</strong> {{ evento.deporte.nombre }}</p>
+                <p><strong>Fecha:</strong> {{ evento.fecha|date:"d/m/Y H:i" }}</p>
+                <p><strong>Lugar:</strong> {{ evento.lugar }}</p>
+                <p><strong>Cupo:</strong> {{ evento.total_inscritos }} inscritos{% if evento.cupo_maximo %} de {{ evento.cupo_maximo }}{% else %} (sin límite){% endif %}</p>
+                <p><strong>Descripción:</strong> {{ evento.descripcion|default:"Sin descripción" }}</p>
+                <p><strong>Fecha de Creación:</strong> {{ evento.fecha_creacion|date:"d/m/Y H:i" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Acciones</h5>
+                <a href="{% url 'eventos:editar_evento' evento.id %}" class="btn btn-warning w-100 mb-2">Editar</a>
+                <a href="{% url 'eventos:eliminar_evento' evento.id %}" class="btn btn-danger w-100 mb-2">Eliminar</a>
+                <a href="{% url 'eventos:lista_eventos' %}" class="btn btn-secondary w-100">Volver a Lista</a>
+            </div>
+        </div>
+        {% if evento.inscripcion_abierta %}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title">Inscribir Participante</h5>
+                {% if participantes_disponibles %}
+                <form method="post" action="{% url 'eventos:inscribir_en_evento' evento.id %}">
+                    {% csrf_token %}
+                    <div class="mb-2">
+                        <label for="participante_id" class="form-label">Participante</label>
+                        <select name="participante_id" id="participante_id" class="form-select" required>
+                            <option value="">Seleccione un participante</option>
+                            {% for participante in participantes_disponibles %}
+                            <option value="{{ participante.id }}">{{ participante.nombre_completo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label for="numero_inscripcion" class="form-label">Número (opcional)</label>
+                        <input type="text" name="numero_inscripcion" id="numero_inscripcion" maxlength="50" class="form-control" placeholder="Automático">
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Inscribir</button>
+                </form>
+                {% else %}
+                <p class="text-muted mb-0">Todos los participantes registrados ya están inscritos.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>Participantes Inscritos ({{ inscripciones|length }})</h3>
+        {% if inscripciones %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Número</th>
+                        <th>Participante</th>
+                        <th>Email</th>
+                        <th>Inscrito el</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inscripcion in inscripciones %}
+                    <tr>
+                        <td>{{ inscripcion.numero_inscripcion|default:"-" }}</td>
+                        <td>{{ inscripcion.participante.nombre_completo }}</td>
+                        <td>{{ inscripcion.participante.email }}</td>
+                        <td>{{ inscripcion.fecha_inscripcion|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            <a href="{% url 'eventos:detalle_participante' inscripcion.participante_id %}" class="btn btn-sm btn-info">Ver</a>
+                            <form method="post" action="{% url 'eventos:anular_inscripcion' inscripcion.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="volver_a" value="evento">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">No hay participantes inscritos en este evento.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

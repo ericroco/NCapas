@@ -1,0 +1,35 @@
+from django.urls import URLPattern, path
+
+from . import api
+from .services import DeporteService, EventoService, InscripcionService, ParticipanteService
+
+
+def rutas_servicio(
+    nombre: str, servicio: type, campos: tuple[str, ...], filtros: tuple[str, ...] = ()
+) -> list[URLPattern]:
+    configuracion = {"servicio": servicio, "campos": campos, "filtros": filtros}
+    return [
+        path(f"api/{nombre}/", api.ColeccionServicioView.as_view(**configuracion), name=f"{nombre}-coleccion"),
+        path(f"api/{nombre}/<int:pk>/", api.ElementoServicioView.as_view(**configuracion), name=f"{nombre}-elemento"),
+    ]
+
+
+urlpatterns = [
+    path("api/salud/", api.salud, name="salud"),
+    path("api/eventos/proximos/", api.EventosProximosView.as_view(), name="eventos-proximos"),
+    path("api/eventos/abiertos/", api.EventosAbiertosView.as_view(), name="eventos-abiertos"),
+    *rutas_servicio("deportes", DeporteService, ("nombre", "descripcion")),
+    *rutas_servicio("participantes", ParticipanteService, ("nombre", "apellido", "email", "telefono")),
+    *rutas_servicio(
+        "eventos",
+        EventoService,
+        ("nombre", "deporte_id", "fecha", "lugar", "descripcion", "cupo_maximo"),
+        ("deporte",),
+    ),
+    *rutas_servicio(
+        "inscripciones",
+        InscripcionService,
+        ("evento_id", "participante_id", "numero_inscripcion"),
+        ("evento", "participante"),
+    ),
+]

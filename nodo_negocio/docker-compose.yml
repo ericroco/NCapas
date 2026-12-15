@@ -1,0 +1,13 @@
+name: ncapas-negocio
+
+services:
+  negocio:
+    build: .
+    environment:
+      URL_NODO_DATOS: ${URL_NODO_DATOS:?Configura URL_NODO_DATOS en el archivo .env con la IP de la PC de la capa de datos}
+      RESPONSABLE_NODO: ${RESPONSABLE_NODO:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+    ports:
+      - "8001:8001"
+    restart: unless-stopped

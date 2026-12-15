@@ -1,34 +1,57 @@
-version: '3.8'
+name: ncapas
 
 services:
-  web:
-    build: .
-    command: python manage.py runserver 0.0.0.0:8000
-    volumes:
-      - .:/app
-      - static_volume:/app/staticfiles
-    ports:
-      - "8000:8000"
+  postgres:
+    image: postgres:16-alpine
     environment:
-      - DEBUG=1
-      - SECRET_KEY=django-insecure-change-in-production
-    depends_on:
-      - db
+      POSTGRES_DB: ${DB_NAME:-eventos_db}
+      POSTGRES_USER: ${DB_USER:-eventos_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-eventos_pass}
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
 
-  db:
-    image: postgres:15-alpine
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+  datos:
+    build: ./nodo_datos
     environment:
-      - POSTGRES_DB=eventos_db
-      - POSTGRES_USER=eventos_user
-      - POSTGRES_PASSWORD=eventos_pass
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME:-eventos_db}
+      DB_USER: ${DB_USER:-eventos_user}
+      DB_PASSWORD: ${DB_PASSWORD:-eventos_pass}
+      RESPONSABLE_NODO: ${RESPONSABLE_DATOS:-Ricardo}
     ports:
-      - "5432:5432"
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  negocio:
+    build: ./nodo_negocio
+    environment:
+      URL_NODO_DATOS: http://datos:8002
+      RESPONSABLE_NODO: ${RESPONSABLE_NEGOCIO:-Daniel}
+    ports:
+      - "8001:8001"
+    depends_on:
+      - datos
+    restart: unless-stopped
+
+  presentacion:
+    build: ./nodo_presentacion
+    environment:
+      URL_NODO_NEGOCIO: http://negocio:8001
+      RESPONSABLE_NODO: ${RESPONSABLE_PRESENTACION:-Eric}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - negocio
     restart: unless-stopped
 
 volumes:
-  postgres_data:
-  static_volume:
-
+  datos_postgres:

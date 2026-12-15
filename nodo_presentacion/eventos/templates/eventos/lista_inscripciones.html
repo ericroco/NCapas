@@ -1,0 +1,59 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Inscripciones - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Lista de Inscripciones</h1>
+    <a href="{% url 'eventos:crear_inscripcion' %}" class="btn btn-primary">Inscribir Participante</a>
+</div>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-6">
+        <select name="evento" class="form-select" onchange="this.form.submit()">
+            <option value="">Todos los eventos</option>
+            {% for evento in eventos %}
+            <option value="{{ evento.id }}" {% if evento.id|stringformat:"s" == evento_seleccionado %}selected{% endif %}>{{ evento.nombre }} ({{ evento.fecha|date:"d/m/Y" }})</option>
+            {% endfor %}
+        </select>
+    </div>
+</form>
+
+{% if inscripciones %}
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>Número</th>
+                <th>Participante</th>
+                <th>Evento</th>
+                <th>Fecha del Evento</th>
+                <th>Inscrito el</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inscripcion in inscripciones %}
+            <tr>
+                <td><strong>{{ inscripcion.numero_inscripcion|default:"-" }}</strong></td>
+                <td><a href="{% url 'eventos:detalle_participante' inscripcion.participante_id %}">{{ inscripcion.participante.nombre_completo }}</a></td>
+                <td><a href="{% url 'eventos:detalle_evento' inscripcion.evento_id %}">{{ inscripcion.evento.nombre }}</a></td>
+                <td>{{ inscripcion.evento.fecha|date:"d/m/Y H:i" }}</td>
+                <td>{{ inscripcion.fecha_inscripcion|date:"d/m/Y H:i" }}</td>
+                <td>
+                    <form method="post" action="{% url 'eventos:anular_inscripcion' inscripcion.id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+    No hay inscripciones registradas. <a href="{% url 'eventos:crear_inscripcion' %}">Inscribir un participante</a>
+</div>
+{% endif %}
+{% endblock %}

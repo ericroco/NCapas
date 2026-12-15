@@ -1,0 +1,13 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}{% if editando %}Editar{% else %}Crear{% endif %} Deporte - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h1>{% if editando %}Editar Deporte{% else %}Crear Nuevo Deporte{% endif %}</h1>
+        {% url 'eventos:lista_deportes' as url_cancelar %}
+        {% include "eventos/_formulario.html" %}
+    </div>
+</div>
+{% endblock %}

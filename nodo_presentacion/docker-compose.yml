@@ -1,0 +1,13 @@
+name: ncapas-presentacion
+
+services:
+  presentacion:
+    build: .
+    environment:
+      URL_NODO_NEGOCIO: ${URL_NODO_NEGOCIO:?Configura URL_NODO_NEGOCIO en el archivo .env con la IP de la PC de la capa de negocio}
+      RESPONSABLE_NODO: ${RESPONSABLE_NODO:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

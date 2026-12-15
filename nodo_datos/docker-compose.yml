@@ -1,0 +1,37 @@
+name: ncapas-datos
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-eventos_db}
+      POSTGRES_USER: ${DB_USER:-eventos_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-eventos_pass}
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  datos:
+    build: .
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME:-eventos_db}
+      DB_USER: ${DB_USER:-eventos_user}
+      DB_PASSWORD: ${DB_PASSWORD:-eventos_pass}
+      RESPONSABLE_NODO: ${RESPONSABLE_NODO:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  datos_postgres:

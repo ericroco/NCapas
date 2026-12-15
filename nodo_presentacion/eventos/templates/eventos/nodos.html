@@ -1,0 +1,52 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Nodos - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<h1 class="mb-2">Arquitectura en 3 Nodos</h1>
+<p class="text-muted">Cada capa corre en su propio computador y se comunica con la siguiente por HTTP.</p>
+
+<div class="row mt-4 align-items-stretch">
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-primary">
+            <div class="card-body">
+                <h5 class="card-title">Nodo 1 · {{ presentacion.nodo }}</h5>
+                {% include "eventos/_estado_nodo.html" with estado=presentacion.estado %}
+                <p class="mt-3 mb-1"><strong>Responsable:</strong> {{ presentacion.responsable|default:"Sin asignar" }}</p>
+                <p class="mb-1"><strong>Dirección:</strong> {{ presentacion.url }}</p>
+                <p class="small text-muted mb-0">Vistas, formularios y templates.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-success">
+            <div class="card-body">
+                <h5 class="card-title">Nodo 2 · Capa de Lógica de Negocio</h5>
+                {% include "eventos/_estado_nodo.html" with estado=negocio.estado %}
+                <p class="mt-3 mb-1"><strong>Responsable:</strong> {{ negocio.responsable|default:"Sin asignar" }}</p>
+                <p class="mb-1"><strong>Dirección:</strong> {{ negocio.url }}</p>
+                {% if negocio.error %}<p class="text-danger small mb-1">{{ negocio.error }}</p>{% endif %}
+                <p class="small text-muted mb-0">Servicios con las reglas de negocio.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-warning">
+            <div class="card-body">
+                <h5 class="card-title">Nodo 3 · Capa de Datos</h5>
+                {% if datos %}
+                    {% include "eventos/_estado_nodo.html" with estado=datos.estado %}
+                    <p class="mt-3 mb-1"><strong>Responsable:</strong> {{ datos.responsable|default:"Sin asignar" }}</p>
+                    <p class="mb-1"><strong>Dirección:</strong> {{ datos.url }}</p>
+                    {% if datos.base_de_datos %}<p class="mb-1"><strong>Base de datos:</strong> {{ datos.base_de_datos.motor }} ({{ datos.base_de_datos.estado }})</p>{% endif %}
+                    {% if datos.error %}<p class="text-danger small mb-1">{{ datos.error }}</p>{% endif %}
+                {% else %}
+                    {% include "eventos/_estado_nodo.html" with estado="" %}
+                    <p class="mt-3 small text-muted">No se puede consultar porque la capa de negocio no responde.</p>
+                {% endif %}
+                <p class="small text-muted mb-0">Modelos, repositorios y PostgreSQL.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

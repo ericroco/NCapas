@@ -1,0 +1,74 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Detalle de Participante - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h1>{{ participante.nombre_completo }}</h1>
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title">Información del Participante</h5>
+                <p><strong>Nombre:</strong> {{ participante.nombre }}</p>
+                <p><strong>Apellido:</strong> {{ participante.apellido }}</p>
+                <p><strong>Email:</strong> {{ participante.email }}</p>
+                <p><strong>Teléfono:</strong> {{ participante.telefono|default:"No registrado" }}</p>
+                <p><strong>Fecha de Creación:</strong> {{ participante.fecha_creacion|date:"d/m/Y H:i" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Acciones</h5>
+                <a href="{% url 'eventos:editar_participante' participante.id %}" class="btn btn-warning w-100 mb-2">Editar</a>
+                <a href="{% url 'eventos:eliminar_participante' participante.id %}" class="btn btn-danger w-100 mb-2">Eliminar</a>
+                <a href="{% url 'eventos:lista_participantes' %}" class="btn btn-secondary w-100">Volver a Lista</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>Inscripciones ({{ inscripciones|length }})</h3>
+        {% if inscripciones %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Número</th>
+                        <th>Evento</th>
+                        <th>Deporte</th>
+                        <th>Fecha del Evento</th>
+                        <th>Inscrito el</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inscripcion in inscripciones %}
+                    <tr>
+                        <td>{{ inscripcion.numero_inscripcion|default:"-" }}</td>
+                        <td>{{ inscripcion.evento.nombre }}</td>
+                        <td>{{ inscripcion.evento.deporte.nombre }}</td>
+                        <td>{{ inscripcion.evento.fecha|date:"d/m/Y H:i" }}</td>
+                        <td>{{ inscripcion.fecha_inscripcion|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            <a href="{% url 'eventos:detalle_evento' inscripcion.evento_id %}" class="btn btn-sm btn-info">Ver evento</a>
+                            <form method="post" action="{% url 'eventos:anular_inscripcion' inscripcion.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="volver_a" value="participante">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">Este participante no está inscrito en ningún evento.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

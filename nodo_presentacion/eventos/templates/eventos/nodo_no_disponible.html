@@ -1,0 +1,16 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Nodo no disponible - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="alert alert-danger">
+            <h4 class="alert-heading">Una capa del sistema no responde</h4>
+            <p class="mb-0">{{ error }}</p>
+        </div>
+        <p>Verifique que el computador de esa capa esté encendido, con su contenedor de Docker corriendo y en la misma red.</p>
+        <a href="{% url 'eventos:nodos' %}" class="btn btn-primary">Ver estado de los nodos</a>
+    </div>
+</div>
+{% endblock %}
