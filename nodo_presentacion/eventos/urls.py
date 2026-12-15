@@ -26,4 +26,9 @@ urlpatterns = [
     path("inscripciones/", views.InscripcionListView.as_view(), name="lista_inscripciones"),
     path("inscripciones/crear/", views.InscripcionCreateView.as_view(), name="crear_inscripcion"),
     path("inscripciones/<int:pk>/anular/", views.AnularInscripcionView.as_view(), name="anular_inscripcion"),
+    path("equipos/", views.EquipoListView.as_view(), name="lista_equipos"),
+    path("equipos/crear/", views.EquipoCreateView.as_view(), name="crear_equipo"),
+    path("equipos/<int:pk>/", views.EquipoDetailView.as_view(), name="detalle_equipo"),
+    path("equipos/<int:pk>/editar/", views.EquipoUpdateView.as_view(), name="editar_equipo"),
+    path("equipos/<int:pk>/eliminar/", views.EquipoDeleteView.as_view(), name="eliminar_equipo"),
 ]

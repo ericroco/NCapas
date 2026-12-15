@@ -7,9 +7,10 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views import View
 
-from .forms import DeporteForm, EventoForm, InscripcionEnEventoForm, InscripcionForm, ParticipanteForm
+from .forms import DeporteForm, EquipoForm, EventoForm, InscripcionEnEventoForm, InscripcionForm, ParticipanteForm
 from .servicios_remotos import (
     DeporteService,
+    EquipoService,
     EventoService,
     InscripcionService,
     ParticipanteService,
@@ -225,6 +226,42 @@ class AnularInscripcionView(View):
                 f"\"{inscripcion['evento']['nombre']}\" anulada.",
             )
         return redirigir_despues_de_anular(request.POST.get("volver_a", ""), inscripcion)
+
+
+class EquipoListView(ListaView):
+    template_name = "eventos/lista_equipos.html"
+    servicio = EquipoService
+    nombre_lista = "equipos"
+
+
+class EquipoCreateView(CrearView):
+    template_name = "eventos/crear_equipo.html"
+    form_class = EquipoForm
+    servicio = EquipoService
+    url_exito = "eventos:lista_equipos"
+    mensaje_exito = 'Equipo "{nombre}" creado exitosamente.'
+
+
+class EquipoDetailView(DetalleView):
+    template_name = "eventos/detalle_equipo.html"
+    servicio = EquipoService
+    nombre_objeto = "equipo"
+
+
+class EquipoUpdateView(EditarView):
+    template_name = "eventos/crear_equipo.html"
+    form_class = EquipoForm
+    servicio = EquipoService
+    url_exito = "eventos:lista_equipos"
+    mensaje_exito = 'Equipo "{nombre}" actualizado exitosamente.'
+
+
+class EquipoDeleteView(EliminarView):
+    template_name = "eventos/eliminar_equipo.html"
+    servicio = EquipoService
+    nombre_objeto = "equipo"
+    url_exito = "eventos:lista_equipos"
+    mensaje_exito = "Equipo eliminado exitosamente."
 
 
 def redirigir_despues_de_anular(volver_a: str, inscripcion: dict[str, Any]) -> HttpResponse:

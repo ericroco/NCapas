@@ -5,12 +5,14 @@ from django.urls import URLPattern, path
 from . import api
 from .repositories import (
     DeporteRepository,
+    EquipoRepository,
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
 )
 from .serializers import (
     serializar_deporte,
+    serializar_equipo,
     serializar_evento,
     serializar_inscripcion,
     serializar_participante,
@@ -65,5 +67,12 @@ urlpatterns = [
         serializar_inscripcion,
         ("evento_id", "participante_id", "numero_inscripcion"),
         {"evento": "evento_id", "participante": "participante_id"},
+    ),
+    *rutas_recurso(
+        "equipos",
+        EquipoRepository,
+        serializar_equipo,
+        ("nombre", "deporte_id", "ciudad", "fecha_fundacion"),
+        {"nombre": "nombre__iexact", "deporte": "deporte_id"},
     ),
 ]

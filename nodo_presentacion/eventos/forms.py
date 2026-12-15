@@ -5,6 +5,7 @@ from django import forms
 from .servicios_remotos import DeporteService, EventoService, ParticipanteService
 
 FORMATO_FECHA_HORA = "%Y-%m-%dT%H:%M"
+FORMATO_FECHA = "%Y-%m-%d"
 Registro = dict[str, Any]
 
 
@@ -92,3 +93,20 @@ class InscripcionForm(forms.Form):
 class InscripcionEnEventoForm(forms.Form):
     participante_id = forms.IntegerField(min_value=1)
     numero_inscripcion = forms.CharField(max_length=50, required=False)
+
+
+class EquipoForm(forms.Form):
+    nombre = forms.CharField(
+        label="Nombre del Equipo", max_length=100, widget=campo_texto("Ingrese el nombre del equipo")
+    )
+    deporte_id = forms.TypedChoiceField(label="Deporte", coerce=int, widget=selector())
+    ciudad = forms.CharField(label="Ciudad", max_length=100, widget=campo_texto("Ingrese la ciudad"))
+    fecha_fundacion = forms.DateField(
+        label="Fecha de Fundación",
+        required=False,
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}, format=FORMATO_FECHA),
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["deporte_id"].choices = opciones(DeporteService.obtener_todos(), "nombre", "Seleccione un deporte")
