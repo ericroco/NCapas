@@ -1,0 +1,59 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Asignaciones de Árbitros - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Asignaciones de Árbitros</h1>
+    <a href="{% url 'eventos:crear_asignacion_arbitro' %}{% if evento_seleccionado %}?evento={{ evento_seleccionado }}{% endif %}" class="btn btn-primary">Asignar Árbitro</a>
+</div>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-6">
+        <select name="evento" class="form-select" onchange="this.form.submit()">
+            <option value="">Todos los eventos</option>
+            {% for evento in eventos %}
+            <option value="{{ evento.id }}" {% if evento.id|stringformat:"s" == evento_seleccionado %}selected{% endif %}>{{ evento.nombre }} ({{ evento.fecha|date:"d/m/Y H:i" }})</option>
+            {% endfor %}
+        </select>
+    </div>
+</form>
+
+{% if asignaciones %}
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>Árbitro</th>
+                <th>Documento</th>
+                <th>Evento</th>
+                <th>Deporte</th>
+                <th>Fecha del Evento</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for asignacion in asignaciones %}
+            <tr>
+                <td><a href="{% url 'eventos:detalle_arbitro' asignacion.arbitro_id %}">{{ asignacion.arbitro.nombre_completo }}</a></td>
+                <td>{{ asignacion.arbitro.documento }}</td>
+                <td><a href="{% url 'eventos:detalle_evento' asignacion.evento_id %}">{{ asignacion.evento.nombre }}</a></td>
+                <td>{{ asignacion.evento.deporte.nombre }}</td>
+                <td>{{ asignacion.evento.fecha|date:"d/m/Y H:i" }}</td>
+                <td>
+                    <form method="post" action="{% url 'eventos:anular_asignacion_arbitro' asignacion.id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+    No hay árbitros asignados. <a href="{% url 'eventos:crear_asignacion_arbitro' %}">Asignar uno</a>
+</div>
+{% endif %}
+{% endblock %}

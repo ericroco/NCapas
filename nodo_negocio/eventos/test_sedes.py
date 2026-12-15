@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 from django.utils import timezone
 
-from .repositorios_remotos import DeporteRepository, EventoRepository, SedeRepository
+from .repositorios_remotos import AsignacionArbitroRepository, DeporteRepository, EventoRepository, SedeRepository
 from .services import EventoService, SedeService
 
 
@@ -162,7 +162,8 @@ class ReglaHorarioSedeTests(SimpleTestCase):
 class ReglaHorarioAlActualizarTests(SimpleTestCase):
     def actualizar(self, **cambios: Any) -> dict[str, Any]:
         datos = {"nombre": "Clásico", "deporte_id": 1, "sede_id": 1, "fecha": a_las(10), **cambios}
-        return EventoService.actualizar(9, **datos)
+        with patch.object(AsignacionArbitroRepository, "get_by_evento", return_value=[]):
+            return EventoService.actualizar(9, **datos)
 
     @patch.object(EventoRepository, "get_by_sede", return_value=[un_evento_en_sede()])
     @patch.object(EventoRepository, "get_by_id", return_value=un_evento_en_sede())

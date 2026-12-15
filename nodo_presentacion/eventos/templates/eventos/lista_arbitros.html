@@ -1,0 +1,50 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Árbitros - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Lista de Árbitros</h1>
+    <div>
+        <a href="{% url 'eventos:lista_asignaciones_arbitros' %}" class="btn btn-outline-primary">Ver Asignaciones</a>
+        <a href="{% url 'eventos:crear_arbitro' %}" class="btn btn-primary">Crear Árbitro</a>
+    </div>
+</div>
+
+{% if arbitros %}
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Documento</th>
+                <th>Deporte</th>
+                <th>Nivel</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for arbitro in arbitros %}
+            <tr>
+                <td>{{ arbitro.id }}</td>
+                <td><strong>{{ arbitro.nombre_completo }}</strong></td>
+                <td>{{ arbitro.documento }}</td>
+                <td>{{ arbitro.deporte.nombre }}</td>
+                <td>{{ arbitro.nivel_nombre }}</td>
+                <td>
+                    <a href="{% url 'eventos:detalle_arbitro' arbitro.id %}" class="btn btn-sm btn-info">Ver</a>
+                    <a href="{% url 'eventos:editar_arbitro' arbitro.id %}" class="btn btn-sm btn-warning">Editar</a>
+                    <a href="{% url 'eventos:eliminar_arbitro' arbitro.id %}" class="btn btn-sm btn-danger">Eliminar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+    No hay árbitros registrados. <a href="{% url 'eventos:crear_arbitro' %}">Crear el primero</a>
+</div>
+{% endif %}
+{% endblock %}

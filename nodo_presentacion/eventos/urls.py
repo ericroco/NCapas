@@ -27,8 +27,38 @@ urlpatterns = [
     path("eventos/<int:pk>/", views.EventoDetailView.as_view(), name="detalle_evento"),
     path("eventos/<int:pk>/editar/", views.EventoUpdateView.as_view(), name="editar_evento"),
     path("eventos/<int:pk>/eliminar/", views.EventoDeleteView.as_view(), name="eliminar_evento"),
+    path(
+        "eventos/<int:evento_pk>/categorias/crear/", views.CategoriaCreateView.as_view(), name="crear_categoria"
+    ),
+    path(
+        "eventos/<int:evento_pk>/categorias/<int:pk>/editar/",
+        views.CategoriaUpdateView.as_view(),
+        name="editar_categoria",
+    ),
+    path(
+        "eventos/<int:evento_pk>/categorias/<int:pk>/eliminar/",
+        views.CategoriaDeleteView.as_view(),
+        name="eliminar_categoria",
+    ),
     path("eventos/<int:pk>/inscribir/", views.InscribirEnEventoView.as_view(), name="inscribir_en_evento"),
     path("inscripciones/", views.InscripcionListView.as_view(), name="lista_inscripciones"),
     path("inscripciones/crear/", views.InscripcionCreateView.as_view(), name="crear_inscripcion"),
     path("inscripciones/<int:pk>/anular/", views.AnularInscripcionView.as_view(), name="anular_inscripcion"),
+    path("equipos/", views.EquipoListView.as_view(), name="lista_equipos"),
+    path("equipos/crear/", views.EquipoCreateView.as_view(), name="crear_equipo"),
+    path("equipos/<int:pk>/", views.EquipoDetailView.as_view(), name="detalle_equipo"),
+    path("equipos/<int:pk>/editar/", views.EquipoUpdateView.as_view(), name="editar_equipo"),
+    path("equipos/<int:pk>/eliminar/", views.EquipoDeleteView.as_view(), name="eliminar_equipo"),
+    path("arbitros/", views.ArbitroListView.as_view(), name="lista_arbitros"),
+    path("arbitros/crear/", views.ArbitroCreateView.as_view(), name="crear_arbitro"),
+    path("arbitros/<int:pk>/", views.ArbitroDetailView.as_view(), name="detalle_arbitro"),
+    path("arbitros/<int:pk>/editar/", views.ArbitroUpdateView.as_view(), name="editar_arbitro"),
+    path("arbitros/<int:pk>/eliminar/", views.ArbitroDeleteView.as_view(), name="eliminar_arbitro"),
+    path("arbitros/asignaciones/", views.AsignacionArbitroListView.as_view(), name="lista_asignaciones_arbitros"),
+    path("arbitros/asignaciones/crear/", views.AsignacionArbitroCreateView.as_view(), name="crear_asignacion_arbitro"),
+    path(
+        "arbitros/asignaciones/<int:pk>/anular/",
+        views.AnularAsignacionArbitroView.as_view(),
+        name="anular_asignacion_arbitro",
+    ),
 ]

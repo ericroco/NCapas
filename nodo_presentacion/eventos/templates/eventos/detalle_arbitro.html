@@ -1,0 +1,72 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Detalle de Árbitro - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h1>{{ arbitro.nombre_completo }}</h1>
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title">Información del Árbitro</h5>
+                <p><strong>Documento:</strong> {{ arbitro.documento }}</p>
+                <p><strong>Deporte:</strong> <a href="{% url 'eventos:detalle_deporte' arbitro.deporte.id %}">{{ arbitro.deporte.nombre }}</a></p>
+                <p><strong>Nivel / Certificación:</strong> {{ arbitro.nivel_nombre }}</p>
+                <p><strong>Fecha de Creación:</strong> {{ arbitro.fecha_creacion|date:"d/m/Y H:i" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Acciones</h5>
+                <a href="{% url 'eventos:crear_asignacion_arbitro' %}?arbitro={{ arbitro.id }}" class="btn btn-primary w-100 mb-2">Asignar a evento</a>
+                <a href="{% url 'eventos:editar_arbitro' arbitro.id %}" class="btn btn-warning w-100 mb-2">Editar</a>
+                <a href="{% url 'eventos:eliminar_arbitro' arbitro.id %}" class="btn btn-danger w-100 mb-2">Eliminar</a>
+                <a href="{% url 'eventos:lista_arbitros' %}" class="btn btn-secondary w-100">Volver a Lista</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>Eventos Asignados ({{ asignaciones|length }})</h3>
+        {% if asignaciones %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Evento</th>
+                        <th>Deporte</th>
+                        <th>Fecha del Evento</th>
+                        <th>Sede</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for asignacion in asignaciones %}
+                    <tr>
+                        <td>{{ asignacion.evento.nombre }}</td>
+                        <td>{{ asignacion.evento.deporte.nombre }}</td>
+                        <td>{{ asignacion.evento.fecha|date:"d/m/Y H:i" }}</td>
+                        <td><a href="{% url 'eventos:detalle_sede' asignacion.evento.sede.id %}">{{ asignacion.evento.sede.nombre }}</a></td>
+                        <td>
+                            <a href="{% url 'eventos:detalle_evento' asignacion.evento_id %}" class="btn btn-sm btn-info">Ver evento</a>
+                            <form method="post" action="{% url 'eventos:anular_asignacion_arbitro' asignacion.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="volver_a" value="arbitro">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">Este árbitro no tiene eventos asignados.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

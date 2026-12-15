@@ -38,7 +38,7 @@ def sedes_a_lugares(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('eventos', '0003_sede'),
+        ('eventos', '0006_sede'),
     ]
 
     operations = [

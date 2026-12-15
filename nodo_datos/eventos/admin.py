@@ -1,5 +1,15 @@
 from django.contrib import admin
-from .models import Deporte, Evento, Participante, EventoParticipante, Sede
+from .models import (
+    Arbitro,
+    AsignacionArbitro,
+    Categoria,
+    Deporte,
+    Equipo,
+    Evento,
+    EventoParticipante,
+    Participante,
+    Sede,
+)
 
 
 @admin.register(Deporte)
@@ -42,3 +52,35 @@ class EventoParticipanteAdmin(admin.ModelAdmin):
     list_filter = ('fecha_inscripcion', 'evento')
     search_fields = ('evento__nombre', 'participante__nombre', 'participante__apellido', 'numero_inscripcion')
     ordering = ('-fecha_inscripcion',)
+
+
+@admin.register(Categoria)
+class CategoriaAdmin(admin.ModelAdmin):
+    list_display = ('id', 'nombre', 'evento', 'cupo_maximo', 'fecha_creacion')
+    list_filter = ('evento',)
+    search_fields = ('nombre', 'descripcion', 'evento__nombre')
+    ordering = ('evento', 'nombre')
+
+
+@admin.register(Equipo)
+class EquipoAdmin(admin.ModelAdmin):
+    list_display = ('id', 'nombre', 'deporte', 'ciudad', 'fecha_fundacion', 'fecha_creacion')
+    list_filter = ('deporte', 'ciudad', 'fecha_creacion')
+    search_fields = ('nombre', 'ciudad')
+    ordering = ('nombre',)
+
+
+@admin.register(Arbitro)
+class ArbitroAdmin(admin.ModelAdmin):
+    list_display = ('id', 'nombre', 'apellido', 'documento', 'deporte', 'nivel', 'fecha_creacion')
+    list_filter = ('deporte', 'nivel')
+    search_fields = ('nombre', 'apellido', 'documento')
+    ordering = ('apellido', 'nombre')
+
+
+@admin.register(AsignacionArbitro)
+class AsignacionArbitroAdmin(admin.ModelAdmin):
+    list_display = ('id', 'evento', 'arbitro', 'fecha_asignacion')
+    list_filter = ('evento',)
+    search_fields = ('evento__nombre', 'arbitro__nombre', 'arbitro__apellido', 'arbitro__documento')
+    ordering = ('-fecha_asignacion',)

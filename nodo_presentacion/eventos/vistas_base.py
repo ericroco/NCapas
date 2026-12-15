@@ -63,6 +63,9 @@ class GuardarView(FormView):
             messages.error(self.request, mensaje_de(error))
             return self.form_invalid(form)
         messages.success(self.request, self.mensaje_exito.format(**form.cleaned_data))
+        return self.redirigir_exito()
+
+    def redirigir_exito(self) -> HttpResponse:
         return redirect(self.url_exito)
 
 
@@ -93,4 +96,7 @@ class EliminarView(ObjetoMixin, TemplateView):
             messages.error(request, mensaje_de(error))
         else:
             messages.success(request, self.mensaje_exito)
+        return self.redirigir_exito()
+
+    def redirigir_exito(self) -> HttpResponse:
         return redirect(self.url_exito)

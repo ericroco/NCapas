@@ -10,8 +10,8 @@ from django.utils import timezone
 
 from .models import Deporte, Evento, Sede
 
-ANTES_DE_SEDES = [("eventos", "0002_evento_cupo_maximo")]
-CON_SEDES = [("eventos", "0005_remove_evento_lugar")]
+ANTES_DE_SEDES = [("eventos", "0005_categoria")]
+CON_SEDES = [("eventos", "0008_remove_evento_lugar")]
 
 
 def crear_sede(nombre: str = "Estadio Olímpico", **extra: Any) -> Sede:
