@@ -222,3 +222,5 @@ Este proyecto es de uso educativo.
 ## Trabajo del grupo
 
 El reparto de funcionalidades y de nodos entre los integrantes está en [REPARTO.md](./REPARTO.md).
+
+El proyecto ahora está separado en tres nodos (`nodo_presentacion`, `nodo_negocio`, `nodo_datos`) que corren cada uno en su PC. Cómo levantarlos y cómo agregar funcionalidades: [GUIA_NODOS.md](./GUIA_NODOS.md).

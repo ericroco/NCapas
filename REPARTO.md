@@ -22,15 +22,15 @@ La asignación de nodos se puede intercambiar. Lo único fijo es que cada PC lev
 │ PRESENTACIÓN     │───▶│ LÓGICA NEGOCIO   │────▶│ DATOS            │
 │ views, forms,    │HTTP│ services         │HTTP │ models,          │
 │ templates        │    │ (reglas)         │     │ repositories,    │
-│ :8000            │    │ :8001            │     │ PostgreSQL :5432 │
+│ :8000            │    │ :8001            │     │ API :8002        │
 └──────────────────┘    └──────────────────┘     └──────────────────┘
 ```
 
-Cada nodo corre en Docker. Para la primera parte del video (3 min) también se podrán levantar los tres nodos en una sola PC con un único `docker compose up`.
+Cada nodo corre en Docker; PostgreSQL vive solo dentro del nodo de datos. Cómo levantarlos y cómo agregar una funcionalidad en cada nodo: [GUIA_NODOS.md](./GUIA_NODOS.md). Para la primera parte del video (3 min) también se podrán levantar los tres nodos en una sola PC con un único `docker compose up`.
 
 ## Funcionalidades
 
-### Base de 3 nodos — Eric (va primero, el resto depende de esto)
+### Base de 3 nodos — Eric ✅ hecha
 - Separar el proyecto en tres nodos que se comunican por HTTP.
 - Migrar Deporte, Evento y Participante a esa estructura: sirven de molde para los demás.
 - Configurar Docker por nodo, las variables de entorno (IP de cada nodo) y PostgreSQL.
@@ -49,18 +49,20 @@ CRUD de sede (nombre, dirección, ciudad, capacidad). El campo de texto `Evento.
 CRUD de categorías dentro de un evento (por ejemplo Sub-17, Femenino, Libre), con cupo máximo opcional. Regla: no se repite el nombre de una categoría dentro del mismo evento.
 
 ### Inscripciones — Eric (va al final, depende de Equipos y Categorías)
-- Pantalla para inscribir y desinscribir participantes en un evento. La lógica ya existe en `EventoService.inscribir_participante`, pero no hay vista, URL ni template.
-- Inscripción de equipos en un evento o categoría.
-- Reglas: sin duplicados, nada de inscribir en eventos pasados, respetar el cupo de la categoría.
+- ✅ Inscribir y anular inscripciones de participantes (desde el evento, desde el participante o desde el menú Inscripciones), con número de inscripción automático.
+- ✅ Reglas: sin duplicados, nada de inscribir en eventos pasados, respetar el cupo del evento (`cupo_maximo`).
+- Pendiente: inscripción de equipos en un evento o categoría, cuando estén Equipos y Categorías.
 
 ## Orden de trabajo
 
-1. Eric termina la base de 3 nodos y la sube a `main`.
+1. ✅ Eric termina la base de 3 nodos y la sube a `main`.
 2. Cada uno trabaja en su propia rama (`feature/equipos`, `feature/arbitros`, `feature/sedes`, `feature/categorias`, `feature/inscripciones`) y abre un Pull Request a `main`.
 3. Otro integrante revisa el Pull Request antes de unirlo.
 4. Prueba integrada en las tres PCs y grabación del video.
 
 ## Errores encontrados en el proyecto original (no copiarlos)
+
+Todos quedaron corregidos en la base de 3 nodos.
 
 1. **Eliminar se salta la capa de negocio.** En Django 4.2, sobrescribir `delete()` en un `DeleteView` ya no se ejecuta al enviar el formulario. Hoy, al borrar un deporte con eventos, se borra junto con todos sus eventos, aunque `DeporteService.eliminar` lo prohíbe. El ejemplo de Equipo de la guía tiene el mismo error. La lógica va en `form_valid()`.
 2. **`ALLOWED_HOSTS = []`:** desde otra PC de la red la app responde 400. Hay que leerlo de una variable de entorno.
