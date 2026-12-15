@@ -1,6 +1,6 @@
 from typing import Any
 
-from .models import Deporte, Equipo, Evento, EventoParticipante, Participante
+from .models import Arbitro, AsignacionArbitro, Deporte, Equipo, Evento, EventoParticipante, Participante
 
 
 def serializar_deporte(deporte: Deporte) -> dict[str, Any]:
@@ -71,4 +71,42 @@ def serializar_equipo(equipo: Equipo) -> dict[str, Any]:
         "ciudad": equipo.ciudad,
         "fecha_fundacion": equipo.fecha_fundacion,
         "fecha_creacion": equipo.fecha_creacion,
+    }
+
+
+def serializar_arbitro(arbitro: Arbitro) -> dict[str, Any]:
+    return {
+        "id": arbitro.id,
+        "nombre": arbitro.nombre,
+        "apellido": arbitro.apellido,
+        "nombre_completo": arbitro.nombre_completo,
+        "documento": arbitro.documento,
+        "deporte_id": arbitro.deporte_id,
+        "deporte": {"id": arbitro.deporte.id, "nombre": arbitro.deporte.nombre},
+        "nivel": arbitro.nivel,
+        "nivel_nombre": arbitro.get_nivel_display(),
+        "fecha_creacion": arbitro.fecha_creacion,
+    }
+
+
+def serializar_asignacion_arbitro(asignacion: AsignacionArbitro) -> dict[str, Any]:
+    evento = asignacion.evento
+    arbitro = asignacion.arbitro
+    return {
+        "id": asignacion.id,
+        "evento_id": evento.id,
+        "arbitro_id": arbitro.id,
+        "evento": {
+            "id": evento.id,
+            "nombre": evento.nombre,
+            "fecha": evento.fecha,
+            "lugar": evento.lugar,
+            "deporte": {"id": evento.deporte.id, "nombre": evento.deporte.nombre},
+        },
+        "arbitro": {
+            "id": arbitro.id,
+            "nombre_completo": arbitro.nombre_completo,
+            "documento": arbitro.documento,
+        },
+        "fecha_asignacion": asignacion.fecha_asignacion,
     }

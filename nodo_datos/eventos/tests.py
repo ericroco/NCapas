@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Deporte, Equipo, Evento, EventoParticipante, Participante
+from .models import Arbitro, AsignacionArbitro, Deporte, Equipo, Evento, EventoParticipante, Participante
 
 
 class ApiDatosTestCase(TestCase):
@@ -227,3 +227,73 @@ class EquiposApiTests(ApiDatosTestCase):
 
         self.assertEqual(self.client.delete(f"/api/equipos/{equipo.id}/").status_code, 204)
         self.assertFalse(Equipo.objects.exists())
+
+
+class ArbitrosApiTests(ApiDatosTestCase):
+    def setUp(self) -> None:
+        self.futbol = Deporte.objects.create(nombre="Fútbol")
+
+    def crear_arbitro(self, **extra: Any) -> Arbitro:
+        datos = {"nombre": "Luis", "apellido": "Mora", "documento": "0102030405", "nivel": "nacional", **extra}
+        return Arbitro.objects.create(deporte=self.futbol, **datos)
+
+    def test_crear_arbitro_incluye_deporte_y_nombre_del_nivel(self) -> None:
+        respuesta = self.enviar(
+            "post",
+            "/api/arbitros/",
+            {"nombre": "Luis", "apellido": "Mora", "documento": "0102030405",
+             "deporte_id": self.futbol.id, "nivel": "internacional"},
+        )
+
+        self.assertEqual(respuesta.status_code, 201)
+        datos = respuesta.json()
+        self.assertEqual(datos["nombre_completo"], "Luis Mora")
+        self.assertEqual(datos["nivel_nombre"], "Internacional")
+        self.assertEqual(datos["deporte"], {"id": self.futbol.id, "nombre": "Fútbol"})
+
+    def test_filtra_por_documento_y_por_deporte(self) -> None:
+        tenis = Deporte.objects.create(nombre="Tenis")
+        self.crear_arbitro()
+        Arbitro.objects.create(nombre="Ana", apellido="Paz", documento="0999999999", nivel="provincial", deporte=tenis)
+
+        por_documento = self.client.get("/api/arbitros/", {"documento": "0102030405"}).json()
+        por_deporte = self.client.get("/api/arbitros/", {"deporte": tenis.id}).json()
+
+        self.assertEqual([a["nombre_completo"] for a in por_documento], ["Luis Mora"])
+        self.assertEqual([a["nombre_completo"] for a in por_deporte], ["Ana Paz"])
+
+    def test_documento_duplicado_devuelve_400(self) -> None:
+        self.crear_arbitro()
+
+        respuesta = self.enviar(
+            "post",
+            "/api/arbitros/",
+            {"nombre": "Otro", "apellido": "X", "documento": "0102030405", "deporte_id": self.futbol.id, "nivel": "nacional"},
+        )
+
+        self.assertEqual(respuesta.status_code, 400)
+
+    def test_asignacion_incluye_evento_y_arbitro_y_filtra(self) -> None:
+        arbitro = self.crear_arbitro()
+        evento = self.crear_evento(self.futbol)
+
+        creada = self.enviar("post", "/api/asignaciones-arbitros/", {"evento_id": evento.id, "arbitro_id": arbitro.id})
+        por_arbitro = self.client.get("/api/asignaciones-arbitros/", {"arbitro": arbitro.id}).json()
+
+        self.assertEqual(creada.status_code, 201)
+        self.assertEqual(por_arbitro[0]["evento"]["deporte"], {"id": self.futbol.id, "nombre": "Fútbol"})
+        self.assertEqual(por_arbitro[0]["arbitro"]["nombre_completo"], "Luis Mora")
+
+    def test_asignacion_duplicada_devuelve_400(self) -> None:
+        arbitro = self.crear_arbitro()
+        evento = self.crear_evento(self.futbol)
+        AsignacionArbitro.objects.create(evento=evento, arbitro=arbitro)
+
+        respuesta = self.enviar("post", "/api/asignaciones-arbitros/", {"evento_id": evento.id, "arbitro_id": arbitro.id})
+
+        self.assertEqual(respuesta.status_code, 400)
+
+    def test_no_se_borra_un_deporte_con_arbitros(self) -> None:
+        self.crear_arbitro()
+
+        self.assertEqual(self.client.delete(f"/api/deportes/{self.futbol.id}/").status_code, 400)
