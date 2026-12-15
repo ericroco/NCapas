@@ -9,7 +9,7 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from .comunicacion import ClienteHttp, NodoNoDisponible
-from .servicios_remotos import DeporteService, EventoService, InscripcionService, ParticipanteService
+from .servicios_remotos import CategoriaService, DeporteService, EventoService, InscripcionService, ParticipanteService
 
 
 def en_dias(dias: int) -> datetime:
@@ -152,6 +152,7 @@ class DeporteVistasTests(SimpleTestCase):
         eventos.assert_called_once_with(deporte=1)
 
 
+@patch.object(CategoriaService, "obtener_por_evento", new=MagicMock(return_value=[]))
 @patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
 class EventoVistasTests(SimpleTestCase):
     @patch.object(EventoService, "crear", return_value=un_evento())
