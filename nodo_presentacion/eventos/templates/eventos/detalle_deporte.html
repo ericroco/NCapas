@@ -36,7 +36,7 @@
                     <tr>
                         <th>Nombre</th>
                         <th>Fecha</th>
-                        <th>Lugar</th>
+                        <th>Sede</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
@@ -45,7 +45,7 @@
                     <tr>
                         <td>{{ evento.nombre }}</td>
                         <td>{{ evento.fecha|date:"d/m/Y H:i" }}</td>
-                        <td>{{ evento.lugar }}</td>
+                        <td><a href="{% url 'eventos:detalle_sede' evento.sede.id %}">{{ evento.sede.nombre }}</a></td>
                         <td><a href="{% url 'eventos:detalle_evento' evento.id %}" class="btn btn-sm btn-info">Ver</a></td>
                     </tr>
                     {% endfor %}

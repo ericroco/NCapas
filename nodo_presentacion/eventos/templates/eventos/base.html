@@ -42,6 +42,13 @@
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="sedesDropdown" role="button" data-bs-toggle="dropdown">Sedes</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{% url 'eventos:lista_sedes' %}">Listar</a></li>
+                            <li><a class="dropdown-item" href="{% url 'eventos:crear_sede' %}">Crear</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="inscripcionesDropdown" role="button" data-bs-toggle="dropdown">Inscripciones</a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="{% url 'eventos:lista_inscripciones' %}">Listar</a></li>

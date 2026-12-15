@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Categoria, Deporte, Evento
+from .models import Categoria, Deporte, Evento, Sede
 
 
 class CategoriasApiTests(TestCase):
@@ -20,7 +20,9 @@ class CategoriasApiTests(TestCase):
             nombre=nombre,
             deporte=self.deporte,
             fecha=timezone.now() + timedelta(days=5),
-            lugar="Estadio",
+            sede=Sede.objects.get_or_create(
+                nombre="Estadio", defaults={"direccion": "Av. Principal", "ciudad": "Loja", "capacidad": 500}
+            )[0],
         )
 
     def enviar(self, metodo: str, ruta: str, datos: Optional[dict[str, Any]] = None) -> HttpResponse:

@@ -1,6 +1,16 @@
 from typing import Any
 
-from .models import Categoria, Deporte, Evento, EventoParticipante, Participante, Arbitro, AsignacionArbitro, Equipo
+from .models import (
+    Arbitro,
+    AsignacionArbitro,
+    Categoria,
+    Deporte,
+    Equipo,
+    Evento,
+    EventoParticipante,
+    Participante,
+    Sede,
+)
 
 
 def serializar_deporte(deporte: Deporte) -> dict[str, Any]:
@@ -9,6 +19,18 @@ def serializar_deporte(deporte: Deporte) -> dict[str, Any]:
         "nombre": deporte.nombre,
         "descripcion": deporte.descripcion,
         "fecha_creacion": deporte.fecha_creacion,
+    }
+
+
+def serializar_sede(sede: Sede) -> dict[str, Any]:
+    return {
+        "id": sede.id,
+        "nombre": sede.nombre,
+        "direccion": sede.direccion,
+        "ciudad": sede.ciudad,
+        "capacidad": sede.capacidad,
+        "total_eventos": getattr(sede, "total_eventos", None),
+        "fecha_creacion": sede.fecha_creacion,
     }
 
 
@@ -31,7 +53,13 @@ def serializar_evento(evento: Evento) -> dict[str, Any]:
         "deporte_id": evento.deporte_id,
         "deporte": {"id": evento.deporte.id, "nombre": evento.deporte.nombre},
         "fecha": evento.fecha,
-        "lugar": evento.lugar,
+        "sede_id": evento.sede_id,
+        "sede": {
+            "id": evento.sede.id,
+            "nombre": evento.sede.nombre,
+            "ciudad": evento.sede.ciudad,
+            "capacidad": evento.sede.capacidad,
+        },
         "descripcion": evento.descripcion,
         "cupo_maximo": evento.cupo_maximo,
         "total_inscritos": evento.total_inscritos,
@@ -112,7 +140,7 @@ def serializar_asignacion_arbitro(asignacion: AsignacionArbitro) -> dict[str, An
             "id": evento.id,
             "nombre": evento.nombre,
             "fecha": evento.fecha,
-            "lugar": evento.lugar,
+            "sede": {"id": evento.sede.id, "nombre": evento.sede.nombre},
             "deporte": {"id": evento.deporte.id, "nombre": evento.deporte.nombre},
         },
         "arbitro": {

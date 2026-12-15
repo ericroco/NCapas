@@ -71,12 +71,24 @@ class ParticipanteRepository(RepositorioRemoto):
         return cls.get_first(email=email)
 
 
+class SedeRepository(RepositorioRemoto):
+    recurso = "sedes"
+
+    @classmethod
+    def get_by_nombre(cls, nombre: str) -> Optional[Registro]:
+        return cls.get_first(nombre=nombre)
+
+
 class EventoRepository(RepositorioRemoto):
     recurso = "eventos"
 
     @classmethod
     def get_by_deporte(cls, deporte_id: int) -> list[Registro]:
         return cls.get_all(deporte=deporte_id)
+
+    @classmethod
+    def get_by_sede(cls, sede_id: int) -> list[Registro]:
+        return cls.get_all(sede=sede_id)
 
     @classmethod
     def get_futuros(cls) -> list[Registro]:

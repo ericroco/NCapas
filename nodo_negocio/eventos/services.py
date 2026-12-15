@@ -16,6 +16,7 @@ from .repositorios_remotos import (
     InscripcionRepository,
     ParticipanteRepository,
     RepositorioRemoto,
+    SedeRepository,
 )
 
 Registro = dict[str, Any]
@@ -55,6 +56,43 @@ def cupo_valido(cupo_maximo: Any) -> Optional[int]:
     if isinstance(cupo_maximo, bool) or not isinstance(cupo_maximo, int) or cupo_maximo < 1:
         raise ValidationError("El cupo máximo debe ser un número entero mayor que cero")
     return cupo_maximo
+
+
+def capacidad_valida(capacidad: Any) -> int:
+    if isinstance(capacidad, bool) or not isinstance(capacidad, int) or capacidad < 1:
+        raise ValidationError("La capacidad de la sede debe ser un número entero mayor que cero")
+    return capacidad
+
+
+def franja_horaria(fecha: datetime) -> tuple[date, int]:
+    """Día y hora de reloj del evento en la zona horaria local (settings.TIME_ZONE)."""
+    local = timezone.localtime(fecha)
+    return local.date(), local.hour
+
+
+def validar_horario_de_sede(sede_id: int, fecha: datetime, excluir_id: Optional[int] = None) -> None:
+    """Regla: no puede haber dos eventos en la misma sede a la misma hora.
+
+    Dos eventos chocan si están en la misma sede, el mismo día y la misma hora de reloj
+    en la zona horaria local (America/Guayaquil): 10:00 y 10:45 chocan, 10:00 y 11:00 no.
+    Al actualizar se excluye el propio evento (excluir_id).
+    """
+    franja = franja_horaria(fecha)
+    for otro in EventoRepository.get_by_sede(sede_id):
+        if otro["id"] != excluir_id and franja_horaria(otro["fecha"]) == franja:
+            dia, hora = franja
+            raise ValidationError(
+                f"La sede '{otro['sede']['nombre']}' ya tiene el evento '{otro['nombre']}' "
+                f"programado el {dia:%d/%m/%Y} a las {hora:02d}:00"
+            )
+
+
+def validar_cupo_en_sede(cupo_maximo: Optional[int], sede: Registro) -> None:
+    if cupo_maximo is not None and cupo_maximo > sede["capacidad"]:
+        raise ValidationError(
+            f"El cupo máximo ({cupo_maximo}) no puede superar la capacidad de la sede "
+            f"'{sede['nombre']}' ({sede['capacidad']})"
+        )
 
 
 def nombre_normalizado(nombre: str) -> str:
@@ -120,6 +158,67 @@ class DeporteService:
         existente = DeporteRepository.get_by_nombre(nombre)
         if existente and existente["id"] != excluir_id:
             raise ValidationError(f"Ya existe un deporte con el nombre '{nombre}'")
+
+
+class SedeService:
+    @staticmethod
+    def obtener_todos() -> list[Registro]:
+        return SedeRepository.get_all()
+
+    @staticmethod
+    def obtener_por_id(sede_id: int) -> Optional[Registro]:
+        return SedeRepository.get_by_id(sede_id)
+
+    @staticmethod
+    def crear(
+        nombre: Optional[str] = None,
+        direccion: Optional[str] = None,
+        ciudad: Optional[str] = None,
+        capacidad: Any = None,
+    ) -> Registro:
+        datos = SedeService.datos_validados(nombre, direccion, ciudad, capacidad)
+        SedeService.validar_nombre_unico(datos["nombre"])
+        return SedeRepository.create(**datos)
+
+    @staticmethod
+    def actualizar(
+        sede_id: int,
+        nombre: Optional[str] = None,
+        direccion: Optional[str] = None,
+        ciudad: Optional[str] = None,
+        capacidad: Any = None,
+    ) -> Registro:
+        sede = registro_existente(SedeRepository, sede_id, "la sede")
+        datos = SedeService.datos_validados(nombre, direccion, ciudad, capacidad)
+        SedeService.validar_nombre_unico(datos["nombre"], excluir_id=sede["id"])
+        return SedeRepository.update(sede, **datos)
+
+    @staticmethod
+    def eliminar(sede_id: int) -> bool:
+        sede = registro_existente(SedeRepository, sede_id, "la sede")
+        eventos = EventoRepository.get_by_sede(sede_id)
+        if eventos:
+            raise ValidationError(
+                f"No se puede eliminar la sede '{sede['nombre']}' porque tiene {len(eventos)} evento(s) asociado(s)"
+            )
+        return SedeRepository.delete(sede_id)
+
+    @staticmethod
+    def datos_validados(
+        nombre: Optional[str], direccion: Optional[str], ciudad: Optional[str], capacidad: Any
+    ) -> Registro:
+        return {
+            "nombre": texto_obligatorio(nombre, "El nombre de la sede es obligatorio"),
+            "direccion": texto_obligatorio(direccion, "La dirección de la sede es obligatoria"),
+            "ciudad": texto_obligatorio(ciudad, "La ciudad de la sede es obligatoria"),
+            "capacidad": capacidad_valida(capacidad),
+        }
+
+    @staticmethod
+    def validar_nombre_unico(nombre: str, excluir_id: Optional[int] = None) -> None:
+        existente = SedeRepository.get_by_nombre(nombre)
+        if existente and existente["id"] != excluir_id:
+            raise ValidationError(f"Ya existe una sede con el nombre '{nombre}'")
 
 
 class ParticipanteService:
@@ -196,8 +295,9 @@ class ParticipanteService:
 
 class EventoService:
     @staticmethod
-    def obtener_todos(deporte: Optional[str] = None) -> list[Registro]:
-        eventos = EventoRepository.get_by_deporte(deporte) if deporte else EventoRepository.get_all()
+    def obtener_todos(deporte: Optional[str] = None, sede: Optional[str] = None) -> list[Registro]:
+        filtros = {"deporte": deporte, "sede": sede}
+        eventos = EventoRepository.get_all(**{clave: valor for clave, valor in filtros.items() if valor})
         return [con_estado_inscripcion(evento) for evento in eventos]
 
     @staticmethod
@@ -218,14 +318,15 @@ class EventoService:
         nombre: Optional[str] = None,
         deporte_id: Optional[int] = None,
         fecha: Any = None,
-        lugar: Optional[str] = None,
+        sede_id: Optional[int] = None,
         descripcion: Optional[str] = None,
         cupo_maximo: Any = None,
     ) -> Registro:
-        datos = EventoService.datos_validados(nombre, deporte_id, lugar, descripcion, cupo_maximo)
+        datos = EventoService.datos_validados(nombre, deporte_id, sede_id, descripcion, cupo_maximo)
         fecha_evento = fecha_valida(fecha)
         if fecha_evento < timezone.now():
             raise ValidationError("No se pueden crear eventos en el pasado")
+        validar_horario_de_sede(datos["sede_id"], fecha_evento)
         return EventoRepository.create(fecha=fecha_evento, **datos)
 
     @staticmethod
@@ -234,12 +335,12 @@ class EventoService:
         nombre: Optional[str] = None,
         deporte_id: Optional[int] = None,
         fecha: Any = None,
-        lugar: Optional[str] = None,
+        sede_id: Optional[int] = None,
         descripcion: Optional[str] = None,
         cupo_maximo: Any = None,
     ) -> Registro:
         evento = registro_existente(EventoRepository, evento_id, "el evento")
-        datos = EventoService.datos_validados(nombre, deporte_id, lugar, descripcion, cupo_maximo)
+        datos = EventoService.datos_validados(nombre, deporte_id, sede_id, descripcion, cupo_maximo)
         fecha_evento = fecha_valida(fecha)
         if not mismo_minuto(fecha_evento, evento["fecha"]) and fecha_evento < timezone.now():
             raise ValidationError("No se puede cambiar la fecha del evento al pasado")
@@ -247,6 +348,7 @@ class EventoService:
             raise ValidationError(
                 f"El cupo máximo no puede ser menor que los {evento['total_inscritos']} participantes ya inscritos"
             )
+        validar_horario_de_sede(datos["sede_id"], fecha_evento, excluir_id=evento["id"])
         validar_cambio_de_evento_con_arbitros(evento, datos["deporte_id"], fecha_evento)
         return EventoRepository.update(evento, fecha=fecha_evento, **datos)
 
@@ -259,17 +361,20 @@ class EventoService:
     def datos_validados(
         nombre: Optional[str],
         deporte_id: Optional[int],
-        lugar: Optional[str],
+        sede_id: Optional[int],
         descripcion: Optional[str],
         cupo_maximo: Any,
     ) -> Registro:
-        return {
+        sede = registro_existente(SedeRepository, sede_id, "la sede")
+        datos = {
             "nombre": texto_obligatorio(nombre, "El nombre del evento es obligatorio"),
             "deporte_id": registro_existente(DeporteRepository, deporte_id, "el deporte")["id"],
-            "lugar": texto_obligatorio(lugar, "El lugar del evento es obligatorio"),
+            "sede_id": sede["id"],
             "descripcion": texto_opcional(descripcion),
             "cupo_maximo": cupo_valido(cupo_maximo),
         }
+        validar_cupo_en_sede(datos["cupo_maximo"], sede)
+        return datos
 
 
 class InscripcionService:

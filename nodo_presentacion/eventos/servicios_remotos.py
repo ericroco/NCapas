@@ -57,12 +57,20 @@ class ParticipanteService(ServicioRemoto):
     recurso = "participantes"
 
 
+class SedeService(ServicioRemoto):
+    recurso = "sedes"
+
+
 class EventoService(ServicioRemoto):
     recurso = "eventos"
 
     @classmethod
     def obtener_por_deporte(cls, deporte_id: int) -> list[Registro]:
         return cls.obtener_todos(deporte=deporte_id)
+
+    @classmethod
+    def obtener_por_sede(cls, sede_id: int) -> list[Registro]:
+        return cls.obtener_todos(sede=sede_id)
 
     @classmethod
     def obtener_proximos(cls) -> list[Registro]:

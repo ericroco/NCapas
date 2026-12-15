@@ -9,7 +9,6 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views import View
 
-from .comunicacion import NodoNoDisponible
 from .forms import (
     ArbitroForm,
     AsignacionArbitroForm,
@@ -20,7 +19,9 @@ from .forms import (
     InscripcionEnEventoForm,
     InscripcionForm,
     ParticipanteForm,
+    SedeForm,
 )
+from .comunicacion import NodoNoDisponible
 from .servicios_remotos import (
     ArbitroService,
     AsignacionArbitroService,
@@ -30,6 +31,7 @@ from .servicios_remotos import (
     EventoService,
     InscripcionService,
     ParticipanteService,
+    SedeService,
     estado_capa_negocio,
 )
 from .vistas_base import CrearView, DetalleView, EditarView, EliminarView, ListaView, ObjetoMixin, mensaje_de
@@ -120,6 +122,46 @@ class ParticipanteDeleteView(EliminarView):
     nombre_objeto = "participante"
     url_exito = "eventos:lista_participantes"
     mensaje_exito = "Participante eliminado exitosamente."
+
+
+class SedeListView(ListaView):
+    template_name = "eventos/lista_sedes.html"
+    servicio = SedeService
+    nombre_lista = "sedes"
+
+
+class SedeCreateView(CrearView):
+    template_name = "eventos/crear_sede.html"
+    form_class = SedeForm
+    servicio = SedeService
+    url_exito = "eventos:lista_sedes"
+    mensaje_exito = 'Sede "{nombre}" creada exitosamente.'
+
+
+class SedeDetailView(DetalleView):
+    template_name = "eventos/detalle_sede.html"
+    servicio = SedeService
+    nombre_objeto = "sede"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        eventos = EventoService.obtener_por_sede(self.objeto["id"])
+        return {**super().get_context_data(**kwargs), "eventos": eventos}
+
+
+class SedeUpdateView(EditarView):
+    template_name = "eventos/crear_sede.html"
+    form_class = SedeForm
+    servicio = SedeService
+    url_exito = "eventos:lista_sedes"
+    mensaje_exito = 'Sede "{nombre}" actualizada exitosamente.'
+
+
+class SedeDeleteView(EliminarView):
+    template_name = "eventos/eliminar_sede.html"
+    servicio = SedeService
+    nombre_objeto = "sede"
+    url_exito = "eventos:lista_sedes"
+    mensaje_exito = "Sede eliminada exitosamente."
 
 
 class EventoListView(ListaView):

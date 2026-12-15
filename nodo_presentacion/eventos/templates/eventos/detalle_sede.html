@@ -1,0 +1,62 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Detalle de Sede - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h1>{{ sede.nombre }}</h1>
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title">Información de la Sede</h5>
+                <p><strong>Dirección:</strong> {{ sede.direccion }}</p>
+                <p><strong>Ciudad:</strong> {{ sede.ciudad }}</p>
+                <p><strong>Capacidad:</strong> {{ sede.capacidad }} personas</p>
+                <p><strong>Fecha de Creación:</strong> {{ sede.fecha_creacion|date:"d/m/Y H:i" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Acciones</h5>
+                <a href="{% url 'eventos:editar_sede' sede.id %}" class="btn btn-warning w-100 mb-2">Editar</a>
+                <a href="{% url 'eventos:eliminar_sede' sede.id %}" class="btn btn-danger w-100 mb-2">Eliminar</a>
+                <a href="{% url 'eventos:lista_sedes' %}" class="btn btn-secondary w-100">Volver a Lista</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>Eventos en esta Sede ({{ eventos|length }})</h3>
+        {% if eventos %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Deporte</th>
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for evento in eventos %}
+                    <tr>
+                        <td>{{ evento.nombre }}</td>
+                        <td>{{ evento.deporte.nombre }}</td>
+                        <td>{{ evento.fecha|date:"d/m/Y H:i" }}</td>
+                        <td><a href="{% url 'eventos:detalle_evento' evento.id %}" class="btn btn-sm btn-info">Ver</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">No hay eventos programados en esta sede.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

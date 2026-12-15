@@ -3,7 +3,7 @@ from typing import Any, Iterable
 from django import forms
 from django.utils import timezone
 
-from .servicios_remotos import ArbitroService, DeporteService, EventoService, ParticipanteService
+from .servicios_remotos import DeporteService, EventoService, ParticipanteService, SedeService, ArbitroService
 
 FORMATO_FECHA_HORA = "%Y-%m-%dT%H:%M"
 FORMATO_FECHA = "%Y-%m-%d"
@@ -35,6 +35,17 @@ class DeporteForm(forms.Form):
     )
 
 
+class SedeForm(forms.Form):
+    nombre = forms.CharField(label="Nombre de la Sede", max_length=150, widget=campo_texto("Ingrese el nombre de la sede"))
+    direccion = forms.CharField(label="Dirección", max_length=255, widget=campo_texto("Ingrese la dirección"))
+    ciudad = forms.CharField(label="Ciudad", max_length=100, widget=campo_texto("Ingrese la ciudad"))
+    capacidad = forms.IntegerField(
+        label="Capacidad",
+        min_value=1,
+        widget=forms.NumberInput(attrs={"class": "form-control", "placeholder": "Número de personas"}),
+    )
+
+
 class ParticipanteForm(forms.Form):
     nombre = forms.CharField(label="Nombre", max_length=100, widget=campo_texto("Ingrese el nombre"))
     apellido = forms.CharField(label="Apellido", max_length=100, widget=campo_texto("Ingrese el apellido"))
@@ -55,7 +66,7 @@ class EventoForm(forms.Form):
         label="Fecha y Hora",
         widget=forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}, format=FORMATO_FECHA_HORA),
     )
-    lugar = forms.CharField(label="Lugar", max_length=200, widget=campo_texto("Ingrese el lugar del evento"))
+    sede_id = forms.TypedChoiceField(label="Sede", coerce=int, widget=selector())
     descripcion = forms.CharField(
         label="Descripción", required=False, widget=area_texto("Ingrese una descripción del evento (opcional)")
     )
@@ -69,6 +80,7 @@ class EventoForm(forms.Form):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["deporte_id"].choices = opciones(DeporteService.obtener_todos(), "nombre", "Seleccione un deporte")
+        self.fields["sede_id"].choices = opciones(SedeService.obtener_todos(), "nombre", "Seleccione una sede")
 
 
 class InscripcionForm(forms.Form):

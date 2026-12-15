@@ -12,6 +12,7 @@ from .repositories import (
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
+    SedeRepository,
 )
 from .serializers import (
     serializar_arbitro,
@@ -22,6 +23,7 @@ from .serializers import (
     serializar_evento,
     serializar_inscripcion,
     serializar_participante,
+    serializar_sede,
 )
 
 
@@ -61,11 +63,18 @@ urlpatterns = [
         {"email": "email__iexact"},
     ),
     *rutas_recurso(
+        "sedes",
+        SedeRepository,
+        serializar_sede,
+        ("nombre", "direccion", "ciudad", "capacidad"),
+        {"nombre": "nombre__iexact"},
+    ),
+    *rutas_recurso(
         "eventos",
         EventoRepository,
         serializar_evento,
-        ("nombre", "deporte_id", "fecha", "lugar", "descripcion", "cupo_maximo"),
-        {"deporte": "deporte_id", "desde": "fecha__gte"},
+        ("nombre", "deporte_id", "fecha", "sede_id", "descripcion", "cupo_maximo"),
+        {"deporte": "deporte_id", "sede": "sede_id", "desde": "fecha__gte"},
     ),
     *rutas_recurso(
         "inscripciones",
