@@ -1,0 +1,77 @@
+# Reparto del trabajo — Eventos Deportivos N-Capas
+
+## Integrantes
+
+| Integrante | GitHub | Nodo en la demo | Funcionalidades |
+|---|---|---|---|
+| Eric | `ericroco` | Nodo 1 — Presentación | Base de 3 nodos + Inscripciones |
+| Daniel | `Dacampoverde11` | Nodo 2 — Lógica de Negocio | Sedes / Escenarios + Categorías por evento |
+| Ricardo | `ricardofel` | Nodo 3 — Datos | Equipos / Clubes (módulo de la guía) + Árbitros / Jueces |
+
+La asignación de nodos se puede intercambiar. Lo único fijo es que cada PC levanta solo su capa.
+
+## Cómo se reparte: funcionalidad por persona, capa por PC
+
+- **Código (vertical):** cada uno desarrolla sus funcionalidades completas en las tres capas siguiendo el orden de la guía: Model → Repository → Service → Form → View → URLs → Templates.
+- **Ejecución (horizontal):** en la demo, todos tienen el repo completo, pero cada PC levanta solo su nodo:
+
+```
+ PC de Eric              PC de Daniel             PC de Ricardo
+┌──────────────────┐    ┌──────────────────┐     ┌──────────────────┐
+│ Nodo 1           │    │ Nodo 2           │     │ Nodo 3           │
+│ PRESENTACIÓN     │───▶│ LÓGICA NEGOCIO   │────▶│ DATOS            │
+│ views, forms,    │HTTP│ services         │HTTP │ models,          │
+│ templates        │    │ (reglas)         │     │ repositories,    │
+│ :8000            │    │ :8001            │     │ PostgreSQL :5432 │
+└──────────────────┘    └──────────────────┘     └──────────────────┘
+```
+
+Cada nodo corre en Docker. Para la primera parte del video (3 min) también se podrán levantar los tres nodos en una sola PC con un único `docker compose up`.
+
+## Funcionalidades
+
+### Base de 3 nodos — Eric (va primero, el resto depende de esto)
+- Separar el proyecto en tres nodos que se comunican por HTTP.
+- Migrar Deporte, Evento y Participante a esa estructura: sirven de molde para los demás.
+- Configurar Docker por nodo, las variables de entorno (IP de cada nodo) y PostgreSQL.
+- Corregir los errores listados abajo.
+
+### Equipos / Clubes — Ricardo
+Es el módulo que pide la guía (sección "Ejemplo Práctico: Agregar Equipo"). Campos: nombre único, deporte, ciudad y fecha de fundación. CRUD completo.
+
+### Árbitros / Jueces — Ricardo
+CRUD de árbitro (nombre, apellido, documento único, deporte, nivel o certificación) y asignación de árbitros a eventos. Reglas: un árbitro no puede tener dos eventos a la misma hora, y solo arbitra eventos de su deporte.
+
+### Sedes / Escenarios — Daniel
+CRUD de sede (nombre, dirección, ciudad, capacidad). El campo de texto `Evento.lugar` se reemplaza por una relación con Sede. Regla: no puede haber dos eventos en la misma sede a la misma hora.
+
+### Categorías por evento — Daniel
+CRUD de categorías dentro de un evento (por ejemplo Sub-17, Femenino, Libre), con cupo máximo opcional. Regla: no se repite el nombre de una categoría dentro del mismo evento.
+
+### Inscripciones — Eric (va al final, depende de Equipos y Categorías)
+- Pantalla para inscribir y desinscribir participantes en un evento. La lógica ya existe en `EventoService.inscribir_participante`, pero no hay vista, URL ni template.
+- Inscripción de equipos en un evento o categoría.
+- Reglas: sin duplicados, nada de inscribir en eventos pasados, respetar el cupo de la categoría.
+
+## Orden de trabajo
+
+1. Eric termina la base de 3 nodos y la sube a `main`.
+2. Cada uno trabaja en su propia rama (`feature/equipos`, `feature/arbitros`, `feature/sedes`, `feature/categorias`, `feature/inscripciones`) y abre un Pull Request a `main`.
+3. Otro integrante revisa el Pull Request antes de unirlo.
+4. Prueba integrada en las tres PCs y grabación del video.
+
+## Errores encontrados en el proyecto original (no copiarlos)
+
+1. **Eliminar se salta la capa de negocio.** En Django 4.2, sobrescribir `delete()` en un `DeleteView` ya no se ejecuta al enviar el formulario. Hoy, al borrar un deporte con eventos, se borra junto con todos sus eventos, aunque `DeporteService.eliminar` lo prohíbe. El ejemplo de Equipo de la guía tiene el mismo error. La lógica va en `form_valid()`.
+2. **`ALLOWED_HOSTS = []`:** desde otra PC de la red la app responde 400. Hay que leerlo de una variable de entorno.
+3. **PostgreSQL no se usa:** `docker-compose.yml` levanta PostgreSQL, pero `settings.py` sigue en SQLite y falta `psycopg2` en `requirements.txt`.
+4. **`venv/` está subido al repo** (40 MB de un entorno Linux, inútil en Windows) y no existe `.dockerignore`, así que se copia dentro de la imagen.
+5. **`.gitignore` ignora `/static`:** cualquier CSS o JS nuevo no se sube.
+6. **No se pueden editar eventos ya pasados:** el formulario rechaza cualquier fecha pasada, incluso al editar solo la descripción.
+7. **`SECRET_KEY` fija en el código** y `tests.py` vacío.
+
+## Pendiente de confirmar
+
+- Con el profesor: ¿el grupo hace las cinco funcionalidades, o se reparte una por grupo y la obligatoria es Equipo?
+- Para la demo: ¿las tres PCs van a estar en la misma red (mismo Wi-Fi)? Si no, hay que usar Tailscale para simular la red local.
+- Cada integrante necesita Docker Desktop instalado y debe abrir en el firewall de Windows el puerto de su nodo.

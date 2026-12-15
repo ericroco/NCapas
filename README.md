@@ -218,3 +218,7 @@ El proyecto incluye un pipeline de GitHub Actions (`.github/workflows/ci.yml`) q
 
 Este proyecto es de uso educativo.
 
+
+## Trabajo del grupo
+
+El reparto de funcionalidades y de nodos entre los integrantes está en [REPARTO.md](./REPARTO.md).
