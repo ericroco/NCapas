@@ -1,12 +1,15 @@
 import json
 from datetime import timedelta
 from typing import Any, Optional
+from unittest.mock import patch
 
+from django.db import DataError, OperationalError
 from django.http import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 
 from .models import Arbitro, AsignacionArbitro, Deporte, Equipo, Evento, EventoParticipante, Participante
+from .repositories import DeporteRepository
 
 
 class ApiDatosTestCase(TestCase):
@@ -297,3 +300,18 @@ class ArbitrosApiTests(ApiDatosTestCase):
         self.crear_arbitro()
 
         self.assertEqual(self.client.delete(f"/api/deportes/{self.futbol.id}/").status_code, 400)
+
+
+class ErroresDeBaseDeDatosTests(ApiDatosTestCase):
+    @patch.object(DeporteRepository, "create", side_effect=DataError("value too long for type character varying(100)"))
+    def test_valor_que_no_cabe_en_la_columna_devuelve_400(self, _crear: Any) -> None:
+        respuesta = self.enviar("post", "/api/deportes/", {"nombre": "F" * 150})
+
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn("valores inválidos", respuesta.json()["error"])
+
+    @patch.object(DeporteRepository, "create", side_effect=OperationalError("connection refused"))
+    def test_base_de_datos_caida_devuelve_503(self, _crear: Any) -> None:
+        respuesta = self.enviar("post", "/api/deportes/", {"nombre": "Fútbol"})
+
+        self.assertEqual(respuesta.status_code, 503)
