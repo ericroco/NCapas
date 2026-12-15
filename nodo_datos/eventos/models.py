@@ -105,3 +105,58 @@ class Equipo(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.deporte.nombre})"
+
+
+class Arbitro(models.Model):
+    """Modelo para representar un árbitro o juez"""
+    NIVELES = [
+        ('provincial', 'Provincial'),
+        ('nacional', 'Nacional'),
+        ('internacional', 'Internacional'),
+    ]
+
+    nombre = models.CharField(max_length=100, verbose_name="Nombre")
+    apellido = models.CharField(max_length=100, verbose_name="Apellido")
+    documento = models.CharField(max_length=20, unique=True, verbose_name="Documento de Identidad")
+    deporte = models.ForeignKey(
+        Deporte,
+        on_delete=models.PROTECT,
+        related_name='arbitros',
+        verbose_name="Deporte"
+    )
+    nivel = models.CharField(max_length=20, choices=NIVELES, verbose_name="Nivel / Certificación")
+    eventos = models.ManyToManyField(
+        Evento,
+        through='AsignacionArbitro',
+        related_name='arbitros',
+        verbose_name="Eventos"
+    )
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
+
+    class Meta:
+        verbose_name = "Árbitro"
+        verbose_name_plural = "Árbitros"
+        ordering = ['apellido', 'nombre']
+
+    def __str__(self):
+        return self.nombre_completo
+
+    @property
+    def nombre_completo(self):
+        return f"{self.nombre} {self.apellido}"
+
+
+class AsignacionArbitro(models.Model):
+    """Asignación de un árbitro a un evento"""
+    evento = models.ForeignKey(Evento, on_delete=models.CASCADE, verbose_name="Evento")
+    arbitro = models.ForeignKey(Arbitro, on_delete=models.CASCADE, verbose_name="Árbitro")
+    fecha_asignacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Asignación")
+
+    class Meta:
+        verbose_name = "Asignación de Árbitro"
+        verbose_name_plural = "Asignaciones de Árbitros"
+        unique_together = ['evento', 'arbitro']
+        ordering = ['-fecha_asignacion']
+
+    def __str__(self):
+        return f"{self.arbitro.nombre_completo} - {self.evento.nombre}"

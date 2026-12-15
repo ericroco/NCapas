@@ -31,4 +31,16 @@ urlpatterns = [
     path("equipos/<int:pk>/", views.EquipoDetailView.as_view(), name="detalle_equipo"),
     path("equipos/<int:pk>/editar/", views.EquipoUpdateView.as_view(), name="editar_equipo"),
     path("equipos/<int:pk>/eliminar/", views.EquipoDeleteView.as_view(), name="eliminar_equipo"),
+    path("arbitros/", views.ArbitroListView.as_view(), name="lista_arbitros"),
+    path("arbitros/crear/", views.ArbitroCreateView.as_view(), name="crear_arbitro"),
+    path("arbitros/<int:pk>/", views.ArbitroDetailView.as_view(), name="detalle_arbitro"),
+    path("arbitros/<int:pk>/editar/", views.ArbitroUpdateView.as_view(), name="editar_arbitro"),
+    path("arbitros/<int:pk>/eliminar/", views.ArbitroDeleteView.as_view(), name="eliminar_arbitro"),
+    path("arbitros/asignaciones/", views.AsignacionArbitroListView.as_view(), name="lista_asignaciones_arbitros"),
+    path("arbitros/asignaciones/crear/", views.AsignacionArbitroCreateView.as_view(), name="crear_asignacion_arbitro"),
+    path(
+        "arbitros/asignaciones/<int:pk>/anular/",
+        views.AnularAsignacionArbitroView.as_view(),
+        name="anular_asignacion_arbitro",
+    ),
 ]

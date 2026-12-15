@@ -9,13 +9,23 @@ from django.utils import timezone
 
 from .comunicacion import NodoNoDisponible
 from .repositorios_remotos import (
+    ArbitroRepository,
+    AsignacionArbitroRepository,
     DeporteRepository,
     EquipoRepository,
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
 )
-from .services import DeporteService, EquipoService, EventoService, InscripcionService, ParticipanteService
+from .services import (
+    ArbitroService,
+    AsignacionArbitroService,
+    DeporteService,
+    EquipoService,
+    EventoService,
+    InscripcionService,
+    ParticipanteService,
+)
 
 
 def en_dias(dias: int) -> datetime:
@@ -432,6 +442,7 @@ class DeporteConEquiposTests(SimpleTestCase):
         simulados[-1].assert_not_called()
 
     @patch.object(DeporteRepository, "delete", return_value=True)
+    @patch.object(ArbitroRepository, "get_by_deporte", return_value=[])
     @patch.object(EquipoRepository, "get_by_deporte", return_value=[])
     @patch.object(EventoRepository, "get_by_deporte", return_value=[])
     @patch.object(DeporteRepository, "get_by_id", return_value=FUTBOL)
@@ -454,3 +465,160 @@ class ApiEquiposTests(SimpleTestCase):
         self.client.get("/api/equipos/", {"deporte": "1"})
 
         listar.assert_called_once_with(deporte="1")
+
+
+def un_arbitro(**cambios: Any) -> dict[str, Any]:
+    return {
+        "id": 9,
+        "nombre": "Luis",
+        "apellido": "Mora",
+        "nombre_completo": "Luis Mora",
+        "documento": "0102030405",
+        "deporte_id": 1,
+        "deporte": FUTBOL,
+        "nivel": "nacional",
+        **cambios,
+    }
+
+
+def evento_de_futbol(**cambios: Any) -> dict[str, Any]:
+    return un_evento(deporte={"id": 1, "nombre": "Fútbol"}, **cambios)
+
+
+def una_asignacion(evento: dict[str, Any], **cambios: Any) -> dict[str, Any]:
+    return {
+        "id": 20,
+        "evento_id": evento["id"],
+        "arbitro_id": 9,
+        "evento": evento,
+        "arbitro": {"id": 9, "nombre_completo": "Luis Mora", "documento": "0102030405"},
+        **cambios,
+    }
+
+
+DATOS_ARBITRO = {"nombre": " Luis ", "apellido": " Mora ", "documento": " ab123 ", "deporte_id": 1, "nivel": "Nacional"}
+
+
+@patch.object(DeporteRepository, "get_by_id", return_value=FUTBOL)
+class ArbitroServiceTests(SimpleTestCase):
+    @patch.object(ArbitroRepository, "create", side_effect=lambda **datos: {"id": 9, **datos})
+    @patch.object(ArbitroRepository, "get_by_documento", return_value=None)
+    def test_crear_normaliza_los_datos(self, _buscar: MagicMock, crear: MagicMock, _deporte: MagicMock) -> None:
+        ArbitroService.crear(**DATOS_ARBITRO)
+
+        crear.assert_called_once_with(nombre="Luis", apellido="Mora", documento="AB123", deporte_id=1, nivel="nacional")
+
+    def test_campos_obligatorios_y_nivel_valido(self, _deporte: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "El documento del árbitro es obligatorio"):
+            ArbitroService.crear(**{**DATOS_ARBITRO, "documento": " "})
+        with self.assertRaisesMessage(ValidationError, "solo puede contener letras y números"):
+            ArbitroService.crear(**{**DATOS_ARBITRO, "documento": "01-02"})
+        with self.assertRaisesMessage(ValidationError, "El nivel debe ser uno de"):
+            ArbitroService.crear(**{**DATOS_ARBITRO, "nivel": "mundial"})
+        with self.assertRaisesMessage(ValidationError, "El apellido del árbitro es obligatorio"):
+            ArbitroService.crear(**{**DATOS_ARBITRO, "apellido": ""})
+
+    @patch.object(ArbitroRepository, "get_by_documento", return_value=un_arbitro(id=3, documento="AB123"))
+    def test_documento_repetido_falla(self, *_simulados: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "Ya existe un árbitro con el documento 'AB123'"):
+            ArbitroService.crear(**DATOS_ARBITRO)
+
+    @patch.object(AsignacionArbitroRepository, "get_by_arbitro", return_value=[una_asignacion(evento_de_futbol())])
+    @patch.object(ArbitroRepository, "get_by_documento", return_value=None)
+    @patch.object(ArbitroRepository, "get_by_id", return_value=un_arbitro())
+    def test_no_cambia_de_deporte_con_eventos_proximos(self, *simulados: MagicMock) -> None:
+        simulados[-1].return_value = {"id": 2, "nombre": "Tenis"}
+        with self.assertRaisesMessage(ValidationError, "No se puede cambiar el deporte"):
+            ArbitroService.actualizar(9, **{**DATOS_ARBITRO, "deporte_id": 2})
+
+    @patch.object(ArbitroRepository, "delete")
+    @patch.object(AsignacionArbitroRepository, "get_by_arbitro", return_value=[una_asignacion(evento_de_futbol())])
+    @patch.object(ArbitroRepository, "get_by_id", return_value=un_arbitro())
+    def test_no_elimina_con_eventos_proximos(self, _obtener: MagicMock, _asig: MagicMock, borrar: MagicMock,
+                                             _deporte: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "tiene 1 evento(s) próximo(s) asignado(s)"):
+            ArbitroService.eliminar(9)
+        borrar.assert_not_called()
+
+    @patch.object(ArbitroRepository, "delete", return_value=True)
+    @patch.object(AsignacionArbitroRepository, "get_by_arbitro",
+                  return_value=[una_asignacion(evento_de_futbol(fecha=en_dias(-2)))])
+    @patch.object(ArbitroRepository, "get_by_id", return_value=un_arbitro())
+    def test_elimina_si_solo_tiene_eventos_pasados(self, *_simulados: MagicMock) -> None:
+        self.assertTrue(ArbitroService.eliminar(9))
+
+
+@patch.object(ArbitroRepository, "get_by_id", return_value=un_arbitro())
+class AsignacionArbitroServiceTests(SimpleTestCase):
+    def asignar(self, evento: dict[str, Any], asignados: list, del_arbitro: list) -> MagicMock:
+        with patch.object(EventoRepository, "get_by_id", return_value=evento), \
+             patch.object(AsignacionArbitroRepository, "get_by_evento", return_value=asignados), \
+             patch.object(AsignacionArbitroRepository, "get_by_arbitro", return_value=del_arbitro), \
+             patch.object(AsignacionArbitroRepository, "create", side_effect=lambda **datos: datos) as crear:
+            AsignacionArbitroService.crear(evento_id=evento["id"], arbitro_id=9)
+        return crear
+
+    def test_asigna_arbitro_del_mismo_deporte(self, _arbitro: MagicMock) -> None:
+        crear = self.asignar(evento_de_futbol(), [], [])
+
+        crear.assert_called_once_with(evento_id=1, arbitro_id=9)
+
+    def test_solo_arbitra_eventos_de_su_deporte(self, _arbitro: MagicMock) -> None:
+        evento_tenis = un_evento(deporte_id=2, deporte={"id": 2, "nombre": "Tenis"})
+        with self.assertRaisesMessage(ValidationError, "solo puede arbitrar eventos de su deporte"):
+            self.asignar(evento_tenis, [], [])
+
+    def test_no_dos_eventos_a_la_misma_hora(self, _arbitro: MagicMock) -> None:
+        fecha = en_dias(4)
+        otro = evento_de_futbol(id=2, nombre="Semifinal", fecha=fecha.replace(second=30))
+        with self.assertRaisesMessage(ValidationError, "ya tiene asignado el evento 'Semifinal' a la misma hora"):
+            self.asignar(evento_de_futbol(fecha=fecha), [], [una_asignacion(otro)])
+
+    def test_otra_hora_si_se_permite(self, _arbitro: MagicMock) -> None:
+        otro = evento_de_futbol(id=2, fecha=en_dias(4) + timedelta(hours=3))
+        self.assertTrue(self.asignar(evento_de_futbol(fecha=en_dias(4)), [], [una_asignacion(otro)]).called)
+
+    def test_no_se_asigna_dos_veces(self, _arbitro: MagicMock) -> None:
+        evento = evento_de_futbol()
+        with self.assertRaisesMessage(ValidationError, "ya está asignado a este evento"):
+            self.asignar(evento, [una_asignacion(evento)], [])
+
+    def test_no_se_asigna_a_eventos_pasados(self, _arbitro: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "ya se realizaron"):
+            self.asignar(evento_de_futbol(fecha=en_dias(-1)), [], [])
+
+    @patch.object(AsignacionArbitroRepository, "get_by_id",
+                  return_value=una_asignacion(evento_de_futbol(fecha=en_dias(-1))))
+    def test_no_se_anula_asignacion_de_evento_realizado(self, *_simulados: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "ya se realizó"):
+            AsignacionArbitroService.eliminar(20)
+
+
+@patch.object(DeporteRepository, "get_by_id", return_value=FUTBOL)
+class EventoConArbitrosTests(SimpleTestCase):
+    def actualizar(self, evento: dict[str, Any], asignados: list, del_arbitro: list, **cambios: Any) -> None:
+        datos = {"nombre": "Final", "deporte_id": 1, "fecha": evento["fecha"], "lugar": "Estadio", **cambios}
+        with patch.object(EventoRepository, "get_by_id", return_value=evento), \
+             patch.object(AsignacionArbitroRepository, "get_by_evento", return_value=asignados), \
+             patch.object(AsignacionArbitroRepository, "get_by_arbitro", return_value=del_arbitro), \
+             patch.object(EventoRepository, "update", side_effect=lambda objeto, **c: {**objeto, **c}):
+            EventoService.actualizar(evento["id"], **datos)
+
+    def test_no_cambia_deporte_si_tiene_arbitros(self, deporte: MagicMock) -> None:
+        deporte.return_value = {"id": 2, "nombre": "Tenis"}
+        evento = evento_de_futbol()
+        with self.assertRaisesMessage(ValidationError, "No se puede cambiar el deporte de un evento con árbitros"):
+            self.actualizar(evento, [una_asignacion(evento)], [], deporte_id=2)
+
+    def test_no_mueve_el_evento_a_la_hora_de_otro_del_mismo_arbitro(self, _deporte: MagicMock) -> None:
+        evento = evento_de_futbol()
+        otro = evento_de_futbol(id=2, nombre="Semifinal", fecha=en_dias(6))
+        with self.assertRaisesMessage(ValidationError, "ya tiene asignado 'Semifinal' a esa misma hora"):
+            self.actualizar(evento, [una_asignacion(evento)], [una_asignacion(evento), una_asignacion(otro)],
+                            fecha=otro["fecha"])
+
+    def test_sin_cambios_de_fecha_ni_deporte_no_consulta_asignaciones(self, _deporte: MagicMock) -> None:
+        evento = evento_de_futbol()
+        with patch.object(AsignacionArbitroRepository, "get_by_evento") as consulta:
+            self.actualizar(evento, [], [], lugar="Coliseo")
+        consulta.assert_not_called()

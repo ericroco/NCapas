@@ -9,7 +9,15 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from .comunicacion import ClienteHttp, NodoNoDisponible
-from .servicios_remotos import DeporteService, EquipoService, EventoService, InscripcionService, ParticipanteService
+from .servicios_remotos import (
+    ArbitroService,
+    AsignacionArbitroService,
+    DeporteService,
+    EquipoService,
+    EventoService,
+    InscripcionService,
+    ParticipanteService,
+)
 
 
 def en_dias(dias: int) -> datetime:
@@ -398,3 +406,139 @@ class EquipoVistasTests(SimpleTestCase):
     @patch.object(EquipoService, "obtener_por_id", return_value=None)
     def test_detalle_inexistente_devuelve_404(self, *_simulados: MagicMock) -> None:
         self.assertEqual(self.client.get("/equipos/9/").status_code, 404)
+
+
+def un_arbitro(**cambios: Any) -> dict[str, Any]:
+    return {
+        "id": 9,
+        "nombre": "Luis",
+        "apellido": "Mora",
+        "nombre_completo": "Luis Mora",
+        "documento": "0102030405",
+        "deporte_id": 1,
+        "deporte": {"id": 1, "nombre": "Fútbol"},
+        "nivel": "nacional",
+        "nivel_nombre": "Nacional",
+        "fecha_creacion": timezone.now(),
+        **cambios,
+    }
+
+
+def una_asignacion(**cambios: Any) -> dict[str, Any]:
+    return {
+        "id": 20,
+        "evento_id": 4,
+        "arbitro_id": 9,
+        "evento": {"id": 4, "nombre": "Final", "fecha": en_dias(3), "lugar": "Estadio",
+                   "deporte": {"id": 1, "nombre": "Fútbol"}},
+        "arbitro": {"id": 9, "nombre_completo": "Luis Mora", "documento": "0102030405"},
+        "fecha_asignacion": timezone.now(),
+        **cambios,
+    }
+
+
+DATOS_ARBITRO = {"nombre": "Luis", "apellido": "Mora", "documento": "0102030405", "deporte_id": "1", "nivel": "nacional"}
+
+
+@patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
+class ArbitroVistasTests(SimpleTestCase):
+    @patch.object(ArbitroService, "obtener_todos", return_value=[un_arbitro(), un_arbitro(id=10, nombre_completo="Ana Paz")])
+    def test_lista_muestra_arbitros_con_nivel(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.get("/arbitros/")
+
+        self.assertContains(respuesta, "Ana Paz")
+        self.assertContains(respuesta, "Nacional")
+        self.assertContains(respuesta, "/arbitros/10/editar/")
+
+    @patch.object(ArbitroService, "crear", return_value=un_arbitro())
+    def test_crear_envia_los_datos_a_la_capa_de_negocio(self, crear: MagicMock, _deportes: MagicMock) -> None:
+        respuesta = self.client.post("/arbitros/crear/", DATOS_ARBITRO)
+
+        crear.assert_called_once_with(nombre="Luis", apellido="Mora", documento="0102030405", deporte_id=1, nivel="nacional")
+        self.assertRedirects(respuesta, "/arbitros/", fetch_redirect_response=False)
+        self.assertIn('Árbitro "Luis Mora" creado exitosamente.', mensajes(respuesta))
+
+    @patch.object(ArbitroService, "crear", side_effect=ValidationError("Ya existe un árbitro con el documento '0102030405'"))
+    def test_crear_muestra_el_error_de_negocio(self, *_simulados: MagicMock) -> None:
+        self.assertContains(self.client.post("/arbitros/crear/", DATOS_ARBITRO), "Ya existe un árbitro con el documento")
+
+    @patch.object(ArbitroService, "crear")
+    def test_nivel_invalido_no_llama_al_servicio(self, crear: MagicMock, _deportes: MagicMock) -> None:
+        self.assertEqual(self.client.post("/arbitros/crear/", {**DATOS_ARBITRO, "nivel": "mundial"}).status_code, 200)
+        crear.assert_not_called()
+
+    @patch.object(ArbitroService, "actualizar", return_value=un_arbitro())
+    @patch.object(ArbitroService, "obtener_por_id", return_value=un_arbitro())
+    def test_editar_precarga_y_actualiza(self, _obtener: MagicMock, actualizar: MagicMock, _deportes: MagicMock) -> None:
+        formulario = self.client.get("/arbitros/9/editar/")
+        self.assertContains(formulario, 'value="0102030405"')
+        self.assertContains(formulario, '<option value="nacional" selected>')
+
+        self.client.post("/arbitros/9/editar/", {**DATOS_ARBITRO, "nivel": "internacional"})
+
+        actualizar.assert_called_once_with(
+            9, nombre="Luis", apellido="Mora", documento="0102030405", deporte_id=1, nivel="internacional"
+        )
+
+    @patch.object(AsignacionArbitroService, "obtener_todos", return_value=[una_asignacion()])
+    @patch.object(ArbitroService, "obtener_por_id", return_value=un_arbitro())
+    def test_detalle_muestra_eventos_asignados(self, _obtener: MagicMock, asignaciones: MagicMock, _d: MagicMock) -> None:
+        respuesta = self.client.get("/arbitros/9/")
+
+        self.assertContains(respuesta, "Final")
+        self.assertContains(respuesta, "/arbitros/asignaciones/crear/?arbitro=9")
+        asignaciones.assert_called_once_with(arbitro=9)
+
+    @patch.object(ArbitroService, "eliminar", side_effect=ValidationError("tiene 1 evento(s) próximo(s) asignado(s)"))
+    @patch.object(ArbitroService, "obtener_por_id", return_value=un_arbitro())
+    def test_eliminar_muestra_la_regla_de_negocio(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.post("/arbitros/9/eliminar/")
+
+        self.assertIn("tiene 1 evento(s) próximo(s) asignado(s)", mensajes(respuesta))
+        self.assertRedirects(respuesta, "/arbitros/", fetch_redirect_response=False)
+
+    @patch.object(ArbitroService, "obtener_por_id", return_value=None)
+    def test_detalle_inexistente_devuelve_404(self, *_simulados: MagicMock) -> None:
+        self.assertEqual(self.client.get("/arbitros/99/").status_code, 404)
+
+
+@patch.object(ArbitroService, "obtener_todos", return_value=[un_arbitro()])
+@patch.object(EventoService, "obtener_todos", return_value=[un_evento(), un_evento(id=5, nombre="Pasado", fecha=en_dias(-2))])
+class AsignacionArbitroVistasTests(SimpleTestCase):
+    def test_formulario_solo_ofrece_eventos_proximos_y_precarga(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.get("/arbitros/asignaciones/crear/?evento=4&arbitro=9")
+
+        self.assertContains(respuesta, '<option value="4" selected>')
+        self.assertContains(respuesta, '<option value="9" selected>')
+        self.assertNotContains(respuesta, "Pasado")
+
+    @patch.object(AsignacionArbitroService, "crear", return_value=una_asignacion())
+    def test_asignar_envia_a_la_capa_de_negocio(self, crear: MagicMock, *_simulados: MagicMock) -> None:
+        respuesta = self.client.post("/arbitros/asignaciones/crear/", {"evento_id": "4", "arbitro_id": "9"})
+
+        crear.assert_called_once_with(evento_id=4, arbitro_id=9)
+        self.assertRedirects(respuesta, "/arbitros/asignaciones/", fetch_redirect_response=False)
+
+    @patch.object(AsignacionArbitroService, "crear",
+                  side_effect=ValidationError("'Luis Mora' ya tiene asignado el evento 'Semifinal' a la misma hora"))
+    def test_asignar_muestra_la_regla_de_negocio(self, *_simulados: MagicMock) -> None:
+        respuesta = self.client.post("/arbitros/asignaciones/crear/", {"evento_id": "4", "arbitro_id": "9"})
+
+        self.assertContains(respuesta, "a la misma hora")
+
+    @patch.object(AsignacionArbitroService, "obtener_todos", return_value=[una_asignacion()])
+    def test_lista_filtra_por_evento(self, listar: MagicMock, *_simulados: MagicMock) -> None:
+        self.assertContains(self.client.get("/arbitros/asignaciones/", {"evento": "4"}), "Luis Mora")
+        listar.assert_called_once_with(evento="4")
+
+    @patch.object(AsignacionArbitroService, "eliminar", return_value=True)
+    @patch.object(AsignacionArbitroService, "obtener_por_id", return_value=una_asignacion())
+    def test_anular_vuelve_al_arbitro(self, _obtener: MagicMock, eliminar: MagicMock, *_simulados: MagicMock) -> None:
+        respuesta = self.client.post("/arbitros/asignaciones/20/anular/", {"volver_a": "arbitro"})
+
+        eliminar.assert_called_once_with(20)
+        self.assertRedirects(respuesta, "/arbitros/9/", fetch_redirect_response=False)
+
+    @patch.object(AsignacionArbitroService, "obtener_por_id", return_value=None)
+    def test_anular_inexistente_devuelve_404(self, *_simulados: MagicMock) -> None:
+        self.assertEqual(self.client.post("/arbitros/asignaciones/99/anular/").status_code, 404)

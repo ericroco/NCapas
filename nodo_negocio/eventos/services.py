@@ -7,6 +7,8 @@ from django.core.validators import validate_email
 from django.utils import timezone
 
 from .repositorios_remotos import (
+    ArbitroRepository,
+    AsignacionArbitroRepository,
     DeporteRepository,
     EquipoRepository,
     EventoRepository,
@@ -101,6 +103,10 @@ class DeporteService:
         if EquipoRepository.get_by_deporte(deporte_id):
             raise ValidationError(
                 f"No se puede eliminar el deporte '{deporte['nombre']}' porque tiene equipos asociados"
+            )
+        if ArbitroRepository.get_by_deporte(deporte_id):
+            raise ValidationError(
+                f"No se puede eliminar el deporte '{deporte['nombre']}' porque tiene árbitros asociados"
             )
         return DeporteRepository.delete(deporte_id)
 
@@ -236,6 +242,7 @@ class EventoService:
             raise ValidationError(
                 f"El cupo máximo no puede ser menor que los {evento['total_inscritos']} participantes ya inscritos"
             )
+        validar_cambio_de_evento_con_arbitros(evento, datos["deporte_id"], fecha_evento)
         return EventoRepository.update(evento, fecha=fecha_evento, **datos)
 
     @staticmethod
@@ -384,3 +391,163 @@ class EquipoService:
         existente = EquipoRepository.get_by_nombre(nombre)
         if existente and existente["id"] != excluir_id:
             raise ValidationError(f"Ya existe un equipo con el nombre '{nombre}'")
+
+
+NIVELES_ARBITRO = {"provincial": "Provincial", "nacional": "Nacional", "internacional": "Internacional"}
+
+
+def asignaciones_vigentes(arbitro_id: int) -> list[Registro]:
+    ahora = timezone.now()
+    return [
+        asignacion
+        for asignacion in AsignacionArbitroRepository.get_by_arbitro(arbitro_id)
+        if asignacion["evento"]["fecha"] >= ahora
+    ]
+
+
+def evento_a_la_misma_hora(arbitro_id: int, fecha: datetime, excluir_evento_id: Optional[int] = None) -> Optional[Registro]:
+    for asignacion in AsignacionArbitroRepository.get_by_arbitro(arbitro_id):
+        evento = asignacion["evento"]
+        if evento["id"] != excluir_evento_id and mismo_minuto(evento["fecha"], fecha):
+            return evento
+    return None
+
+
+def validar_cambio_de_evento_con_arbitros(evento: Registro, deporte_id: int, fecha: datetime) -> None:
+    cambia_deporte = deporte_id != evento["deporte_id"]
+    cambia_fecha = not mismo_minuto(fecha, evento["fecha"])
+    if not (cambia_deporte or cambia_fecha):
+        return
+    asignaciones = AsignacionArbitroRepository.get_by_evento(evento["id"])
+    if not asignaciones:
+        return
+    if cambia_deporte:
+        raise ValidationError(
+            "No se puede cambiar el deporte de un evento con árbitros asignados. Anule primero esas asignaciones"
+        )
+    for asignacion in asignaciones:
+        choque = evento_a_la_misma_hora(asignacion["arbitro_id"], fecha, excluir_evento_id=evento["id"])
+        if choque:
+            raise ValidationError(
+                f"No se puede mover el evento: el árbitro '{asignacion['arbitro']['nombre_completo']}' "
+                f"ya tiene asignado '{choque['nombre']}' a esa misma hora"
+            )
+
+
+class ArbitroService:
+    @staticmethod
+    def obtener_todos(deporte: Optional[str] = None) -> list[Registro]:
+        return ArbitroRepository.get_by_deporte(deporte) if deporte else ArbitroRepository.get_all()
+
+    @staticmethod
+    def obtener_por_id(arbitro_id: int) -> Optional[Registro]:
+        return ArbitroRepository.get_by_id(arbitro_id)
+
+    @staticmethod
+    def crear(
+        nombre: Optional[str] = None,
+        apellido: Optional[str] = None,
+        documento: Optional[str] = None,
+        deporte_id: Optional[int] = None,
+        nivel: Optional[str] = None,
+    ) -> Registro:
+        datos = ArbitroService.datos_validados(nombre, apellido, documento, deporte_id, nivel)
+        ArbitroService.validar_documento_unico(datos["documento"])
+        return ArbitroRepository.create(**datos)
+
+    @staticmethod
+    def actualizar(
+        arbitro_id: int,
+        nombre: Optional[str] = None,
+        apellido: Optional[str] = None,
+        documento: Optional[str] = None,
+        deporte_id: Optional[int] = None,
+        nivel: Optional[str] = None,
+    ) -> Registro:
+        arbitro = registro_existente(ArbitroRepository, arbitro_id, "el árbitro")
+        datos = ArbitroService.datos_validados(nombre, apellido, documento, deporte_id, nivel)
+        ArbitroService.validar_documento_unico(datos["documento"], excluir_id=arbitro["id"])
+        if datos["deporte_id"] != arbitro["deporte_id"] and asignaciones_vigentes(arbitro["id"]):
+            raise ValidationError(
+                f"No se puede cambiar el deporte de '{arbitro['nombre_completo']}' porque tiene eventos "
+                "próximos asignados. Anule primero esas asignaciones"
+            )
+        return ArbitroRepository.update(arbitro, **datos)
+
+    @staticmethod
+    def eliminar(arbitro_id: int) -> bool:
+        arbitro = registro_existente(ArbitroRepository, arbitro_id, "el árbitro")
+        vigentes = asignaciones_vigentes(arbitro_id)
+        if vigentes:
+            raise ValidationError(
+                f"No se puede eliminar a '{arbitro['nombre_completo']}' porque tiene "
+                f"{len(vigentes)} evento(s) próximo(s) asignado(s). Anule primero esas asignaciones"
+            )
+        return ArbitroRepository.delete(arbitro_id)
+
+    @staticmethod
+    def datos_validados(
+        nombre: Optional[str],
+        apellido: Optional[str],
+        documento: Optional[str],
+        deporte_id: Optional[int],
+        nivel: Optional[str],
+    ) -> Registro:
+        documento_limpio = texto_obligatorio(documento, "El documento del árbitro es obligatorio").upper()
+        if not documento_limpio.isalnum():
+            raise ValidationError("El documento solo puede contener letras y números")
+        nivel_limpio = (nivel or "").strip().lower()
+        if nivel_limpio not in NIVELES_ARBITRO:
+            raise ValidationError(f"El nivel debe ser uno de: {', '.join(NIVELES_ARBITRO.values())}")
+        return {
+            "nombre": texto_obligatorio(nombre, "El nombre del árbitro es obligatorio"),
+            "apellido": texto_obligatorio(apellido, "El apellido del árbitro es obligatorio"),
+            "documento": documento_limpio,
+            "deporte_id": registro_existente(DeporteRepository, deporte_id, "el deporte")["id"],
+            "nivel": nivel_limpio,
+        }
+
+    @staticmethod
+    def validar_documento_unico(documento: str, excluir_id: Optional[int] = None) -> None:
+        existente = ArbitroRepository.get_by_documento(documento)
+        if existente and existente["id"] != excluir_id:
+            raise ValidationError(f"Ya existe un árbitro con el documento '{documento}'")
+
+
+class AsignacionArbitroService:
+    @staticmethod
+    def obtener_todos(evento: Optional[str] = None, arbitro: Optional[str] = None) -> list[Registro]:
+        filtros = {"evento": evento, "arbitro": arbitro}
+        return AsignacionArbitroRepository.get_all(**{clave: valor for clave, valor in filtros.items() if valor})
+
+    @staticmethod
+    def obtener_por_id(asignacion_id: int) -> Optional[Registro]:
+        return AsignacionArbitroRepository.get_by_id(asignacion_id)
+
+    @staticmethod
+    def crear(evento_id: Optional[int] = None, arbitro_id: Optional[int] = None) -> Registro:
+        evento = registro_existente(EventoRepository, evento_id, "el evento")
+        arbitro = registro_existente(ArbitroRepository, arbitro_id, "el árbitro")
+        if evento["fecha"] < timezone.now():
+            raise ValidationError("No se pueden asignar árbitros a eventos que ya se realizaron")
+        if arbitro["deporte_id"] != evento["deporte_id"]:
+            raise ValidationError(
+                f"'{arbitro['nombre_completo']}' es árbitro de {arbitro['deporte']['nombre']} y solo puede "
+                f"arbitrar eventos de su deporte; '{evento['nombre']}' es de {evento['deporte']['nombre']}"
+            )
+        asignados = AsignacionArbitroRepository.get_by_evento(evento["id"])
+        if any(asignacion["arbitro_id"] == arbitro["id"] for asignacion in asignados):
+            raise ValidationError(f"'{arbitro['nombre_completo']}' ya está asignado a este evento")
+        choque = evento_a_la_misma_hora(arbitro["id"], evento["fecha"])
+        if choque:
+            raise ValidationError(
+                f"'{arbitro['nombre_completo']}' ya tiene asignado el evento '{choque['nombre']}' a la misma hora"
+            )
+        return AsignacionArbitroRepository.create(evento_id=evento["id"], arbitro_id=arbitro["id"])
+
+    @staticmethod
+    def eliminar(asignacion_id: int) -> bool:
+        asignacion = registro_existente(AsignacionArbitroRepository, asignacion_id, "la asignación")
+        if asignacion["evento"]["fecha"] < timezone.now():
+            raise ValidationError("No se puede anular la asignación de un evento que ya se realizó")
+        return AsignacionArbitroRepository.delete(asignacion_id)
