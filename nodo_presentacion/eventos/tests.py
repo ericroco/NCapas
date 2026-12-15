@@ -12,6 +12,7 @@ from .comunicacion import ClienteHttp, NodoNoDisponible
 from .servicios_remotos import (
     ArbitroService,
     AsignacionArbitroService,
+    CategoriaService,
     DeporteService,
     EquipoService,
     EventoService,
@@ -160,6 +161,7 @@ class DeporteVistasTests(SimpleTestCase):
         eventos.assert_called_once_with(deporte=1)
 
 
+@patch.object(CategoriaService, "obtener_por_evento", new=MagicMock(return_value=[]))
 @patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
 class EventoVistasTests(SimpleTestCase):
     @patch.object(EventoService, "crear", return_value=un_evento())

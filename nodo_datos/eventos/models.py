@@ -85,6 +85,31 @@ class EventoParticipante(models.Model):
         return f"{self.participante.nombre_completo} - {self.evento.nombre}"
 
 
+class Categoria(models.Model):
+    """Modelo para representar una categoría dentro de un evento (Sub-17, Femenino, Libre)"""
+    evento = models.ForeignKey(
+        Evento,
+        on_delete=models.CASCADE,
+        related_name='categorias',
+        verbose_name="Evento"
+    )
+    nombre = models.CharField(max_length=100, verbose_name="Nombre")
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción")
+    cupo_maximo = models.PositiveIntegerField(blank=True, null=True, verbose_name="Cupo Máximo")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
+
+    class Meta:
+        verbose_name = "Categoría"
+        verbose_name_plural = "Categorías"
+        ordering = ['nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['evento', 'nombre'], name='categoria_unica_por_evento'),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} - {self.evento.nombre}"
+
+
 class Equipo(models.Model):
     """Modelo para representar un equipo o club deportivo"""
     nombre = models.CharField(max_length=100, unique=True, verbose_name="Nombre")

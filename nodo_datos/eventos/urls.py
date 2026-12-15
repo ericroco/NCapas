@@ -6,6 +6,7 @@ from . import api
 from .repositories import (
     ArbitroRepository,
     AsignacionArbitroRepository,
+    CategoriaRepository,
     DeporteRepository,
     EquipoRepository,
     EventoRepository,
@@ -15,6 +16,7 @@ from .repositories import (
 from .serializers import (
     serializar_arbitro,
     serializar_asignacion_arbitro,
+    serializar_categoria,
     serializar_deporte,
     serializar_equipo,
     serializar_evento,
@@ -71,6 +73,13 @@ urlpatterns = [
         serializar_inscripcion,
         ("evento_id", "participante_id", "numero_inscripcion"),
         {"evento": "evento_id", "participante": "participante_id"},
+    ),
+    *rutas_recurso(
+        "categorias",
+        CategoriaRepository,
+        serializar_categoria,
+        ("evento_id", "nombre", "descripcion", "cupo_maximo"),
+        {"evento": "evento_id", "nombre": "nombre__iexact"},
     ),
     *rutas_recurso(
         "equipos",

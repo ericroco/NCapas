@@ -4,6 +4,7 @@ from . import api
 from .services import (
     ArbitroService,
     AsignacionArbitroService,
+    CategoriaService,
     DeporteService,
     EquipoService,
     EventoService,
@@ -39,6 +40,12 @@ urlpatterns = [
         InscripcionService,
         ("evento_id", "participante_id", "numero_inscripcion"),
         ("evento", "participante"),
+    ),
+    *rutas_servicio(
+        "categorias",
+        CategoriaService,
+        ("evento_id", "nombre", "descripcion", "cupo_maximo"),
+        ("evento",),
     ),
     *rutas_servicio("equipos", EquipoService, ("nombre", "deporte_id", "ciudad", "fecha_fundacion"), ("deporte",)),
     *rutas_servicio(

@@ -95,6 +95,14 @@ class InscripcionRepository(RepositorioRemoto):
         return cls.get_all(participante=participante_id)
 
 
+class CategoriaRepository(RepositorioRemoto):
+    recurso = "categorias"
+
+    @classmethod
+    def get_by_evento(cls, evento_id: int) -> list[Registro]:
+        return cls.get_all(evento=evento_id)
+
+
 class EquipoRepository(RepositorioRemoto):
     recurso = "equipos"
 
