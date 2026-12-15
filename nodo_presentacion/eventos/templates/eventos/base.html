@@ -48,6 +48,23 @@
                             <li><a class="dropdown-item" href="{% url 'eventos:crear_inscripcion' %}">Inscribir</a></li>
                         </ul>
                     </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="equiposDropdown" role="button" data-bs-toggle="dropdown">Equipos</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{% url 'eventos:lista_equipos' %}">Listar</a></li>
+                            <li><a class="dropdown-item" href="{% url 'eventos:crear_equipo' %}">Crear</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="arbitrosDropdown" role="button" data-bs-toggle="dropdown">Árbitros</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{% url 'eventos:lista_arbitros' %}">Listar</a></li>
+                            <li><a class="dropdown-item" href="{% url 'eventos:crear_arbitro' %}">Crear</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'eventos:lista_asignaciones_arbitros' %}">Asignaciones</a></li>
+                            <li><a class="dropdown-item" href="{% url 'eventos:crear_asignacion_arbitro' %}">Asignar a evento</a></li>
+                        </ul>
+                    </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'eventos:nodos' %}">Nodos</a>
                     </li>

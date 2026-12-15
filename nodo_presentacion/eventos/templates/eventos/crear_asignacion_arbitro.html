@@ -1,0 +1,14 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Asignar Árbitro - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <h1>Asignar Árbitro a un Evento</h1>
+        <p class="text-muted">Solo aparecen los eventos próximos. Un árbitro solo puede arbitrar eventos de su deporte y no puede tener dos eventos a la misma hora.</p>
+        {% url 'eventos:lista_asignaciones_arbitros' as url_cancelar %}
+        {% include "eventos/_formulario.html" with texto_boton="Asignar" %}
+    </div>
+</div>
+{% endblock %}

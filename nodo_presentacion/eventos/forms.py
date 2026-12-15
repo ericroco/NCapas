@@ -1,10 +1,12 @@
 from typing import Any, Iterable
 
 from django import forms
+from django.utils import timezone
 
-from .servicios_remotos import DeporteService, EventoService, ParticipanteService
+from .servicios_remotos import ArbitroService, DeporteService, EventoService, ParticipanteService
 
 FORMATO_FECHA_HORA = "%Y-%m-%dT%H:%M"
+FORMATO_FECHA = "%Y-%m-%d"
 Registro = dict[str, Any]
 
 
@@ -107,3 +109,74 @@ class CategoriaForm(forms.Form):
         min_value=1,
         widget=forms.NumberInput(attrs={"class": "form-control", "placeholder": "Sin límite si se deja vacío"}),
     )
+
+
+class EquipoForm(forms.Form):
+    nombre = forms.CharField(
+        label="Nombre del Equipo", max_length=100, widget=campo_texto("Ingrese el nombre del equipo")
+    )
+    deporte_id = forms.TypedChoiceField(label="Deporte", coerce=int, widget=selector())
+    ciudad = forms.CharField(label="Ciudad", max_length=100, widget=campo_texto("Ingrese la ciudad"))
+    fecha_fundacion = forms.DateField(
+        label="Fecha de Fundación",
+        required=False,
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}, format=FORMATO_FECHA),
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["deporte_id"].choices = opciones(DeporteService.obtener_todos(), "nombre", "Seleccione un deporte")
+
+
+NIVELES_ARBITRO = [
+    ("", "Seleccione un nivel"),
+    ("provincial", "Provincial"),
+    ("nacional", "Nacional"),
+    ("internacional", "Internacional"),
+]
+
+
+class ArbitroForm(forms.Form):
+    nombre = forms.CharField(label="Nombre", max_length=100, widget=campo_texto("Ingrese el nombre"))
+    apellido = forms.CharField(label="Apellido", max_length=100, widget=campo_texto("Ingrese el apellido"))
+    documento = forms.CharField(
+        label="Documento de Identidad", max_length=20, widget=campo_texto("Cédula o pasaporte, sin guiones")
+    )
+    deporte_id = forms.TypedChoiceField(label="Deporte", coerce=int, widget=selector())
+    nivel = forms.ChoiceField(label="Nivel / Certificación", choices=NIVELES_ARBITRO, widget=selector())
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["deporte_id"].choices = opciones(DeporteService.obtener_todos(), "nombre", "Seleccione un deporte")
+
+
+def opciones_eventos_proximos(eventos: Iterable[Registro]) -> list[tuple[Any, str]]:
+    ahora = timezone.now()
+    proximos = sorted((evento for evento in eventos if evento["fecha"] >= ahora), key=lambda evento: evento["fecha"])
+    return [
+        ("", "Seleccione un evento próximo"),
+        *[
+            (
+                evento["id"],
+                f"{evento['nombre']} · {evento['deporte']['nombre']} · "
+                f"{timezone.localtime(evento['fecha']):%d/%m/%Y %H:%M}",
+            )
+            for evento in proximos
+        ],
+    ]
+
+
+class AsignacionArbitroForm(forms.Form):
+    evento_id = forms.TypedChoiceField(label="Evento", coerce=int, widget=selector())
+    arbitro_id = forms.TypedChoiceField(label="Árbitro", coerce=int, widget=selector())
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["evento_id"].choices = opciones_eventos_proximos(EventoService.obtener_todos())
+        self.fields["arbitro_id"].choices = [
+            ("", "Seleccione un árbitro"),
+            *[
+                (arbitro["id"], f"{arbitro['nombre_completo']} · {arbitro['deporte']['nombre']}")
+                for arbitro in ArbitroService.obtener_todos()
+            ],
+        ]

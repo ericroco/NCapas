@@ -4,7 +4,7 @@ from typing import Any, Callable, Optional
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db import DatabaseError, DataError, IntegrityError, connection, transaction
 from django.db.models import Model, ProtectedError
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
@@ -50,7 +50,7 @@ class RecursoApiView(View):
             return super().dispatch(request, *args, **kwargs)
         except CuerpoInvalido as error:
             return respuesta_error(str(error), 400)
-        except (IntegrityError, ProtectedError, ValidationError, ValueError) as error:
+        except (DataError, IntegrityError, ProtectedError, ValidationError, ValueError) as error:
             logger.warning("Operación rechazada en %s %s: %s", request.method, request.path, error)
             return respuesta_error(MENSAJE_OPERACION_RECHAZADA, 400)
         except DatabaseError as error:

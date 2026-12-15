@@ -4,15 +4,21 @@ from django.urls import URLPattern, path
 
 from . import api
 from .repositories import (
+    ArbitroRepository,
+    AsignacionArbitroRepository,
     CategoriaRepository,
     DeporteRepository,
+    EquipoRepository,
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
 )
 from .serializers import (
+    serializar_arbitro,
+    serializar_asignacion_arbitro,
     serializar_categoria,
     serializar_deporte,
+    serializar_equipo,
     serializar_evento,
     serializar_inscripcion,
     serializar_participante,
@@ -74,5 +80,26 @@ urlpatterns = [
         serializar_categoria,
         ("evento_id", "nombre", "descripcion", "cupo_maximo"),
         {"evento": "evento_id", "nombre": "nombre__iexact"},
+    ),
+    *rutas_recurso(
+        "equipos",
+        EquipoRepository,
+        serializar_equipo,
+        ("nombre", "deporte_id", "ciudad", "fecha_fundacion"),
+        {"nombre": "nombre__iexact", "deporte": "deporte_id"},
+    ),
+    *rutas_recurso(
+        "arbitros",
+        ArbitroRepository,
+        serializar_arbitro,
+        ("nombre", "apellido", "documento", "deporte_id", "nivel"),
+        {"documento": "documento__iexact", "deporte": "deporte_id"},
+    ),
+    *rutas_recurso(
+        "asignaciones-arbitros",
+        AsignacionArbitroRepository,
+        serializar_asignacion_arbitro,
+        ("evento_id", "arbitro_id"),
+        {"evento": "evento_id", "arbitro": "arbitro_id"},
     ),
 ]

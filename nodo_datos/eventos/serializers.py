@@ -1,6 +1,6 @@
 from typing import Any
 
-from .models import Categoria, Deporte, Evento, EventoParticipante, Participante
+from .models import Categoria, Deporte, Evento, EventoParticipante, Participante, Arbitro, AsignacionArbitro, Equipo
 
 
 def serializar_deporte(deporte: Deporte) -> dict[str, Any]:
@@ -71,4 +71,54 @@ def serializar_categoria(categoria: Categoria) -> dict[str, Any]:
         "descripcion": categoria.descripcion,
         "cupo_maximo": categoria.cupo_maximo,
         "fecha_creacion": categoria.fecha_creacion,
+    }
+
+
+def serializar_equipo(equipo: Equipo) -> dict[str, Any]:
+    return {
+        "id": equipo.id,
+        "nombre": equipo.nombre,
+        "deporte_id": equipo.deporte_id,
+        "deporte": {"id": equipo.deporte.id, "nombre": equipo.deporte.nombre},
+        "ciudad": equipo.ciudad,
+        "fecha_fundacion": equipo.fecha_fundacion,
+        "fecha_creacion": equipo.fecha_creacion,
+    }
+
+
+def serializar_arbitro(arbitro: Arbitro) -> dict[str, Any]:
+    return {
+        "id": arbitro.id,
+        "nombre": arbitro.nombre,
+        "apellido": arbitro.apellido,
+        "nombre_completo": arbitro.nombre_completo,
+        "documento": arbitro.documento,
+        "deporte_id": arbitro.deporte_id,
+        "deporte": {"id": arbitro.deporte.id, "nombre": arbitro.deporte.nombre},
+        "nivel": arbitro.nivel,
+        "nivel_nombre": arbitro.get_nivel_display(),
+        "fecha_creacion": arbitro.fecha_creacion,
+    }
+
+
+def serializar_asignacion_arbitro(asignacion: AsignacionArbitro) -> dict[str, Any]:
+    evento = asignacion.evento
+    arbitro = asignacion.arbitro
+    return {
+        "id": asignacion.id,
+        "evento_id": evento.id,
+        "arbitro_id": arbitro.id,
+        "evento": {
+            "id": evento.id,
+            "nombre": evento.nombre,
+            "fecha": evento.fecha,
+            "lugar": evento.lugar,
+            "deporte": {"id": evento.deporte.id, "nombre": evento.deporte.nombre},
+        },
+        "arbitro": {
+            "id": arbitro.id,
+            "nombre_completo": arbitro.nombre_completo,
+            "documento": arbitro.documento,
+        },
+        "fecha_asignacion": asignacion.fecha_asignacion,
     }

@@ -7,7 +7,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('eventos', '0002_evento_cupo_maximo'),
+        ('eventos', '0004_arbitros'),
     ]
 
     operations = [

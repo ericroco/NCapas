@@ -10,10 +10,23 @@ from django.shortcuts import redirect, render
 from django.views import View
 
 from .comunicacion import NodoNoDisponible
-from .forms import CategoriaForm, DeporteForm, EventoForm, InscripcionEnEventoForm, InscripcionForm, ParticipanteForm
+from .forms import (
+    ArbitroForm,
+    AsignacionArbitroForm,
+    CategoriaForm,
+    DeporteForm,
+    EquipoForm,
+    EventoForm,
+    InscripcionEnEventoForm,
+    InscripcionForm,
+    ParticipanteForm,
+)
 from .servicios_remotos import (
+    ArbitroService,
+    AsignacionArbitroService,
     CategoriaService,
     DeporteService,
+    EquipoService,
     EventoService,
     InscripcionService,
     ParticipanteService,
@@ -293,6 +306,136 @@ class AnularInscripcionView(View):
                 f"\"{inscripcion['evento']['nombre']}\" anulada.",
             )
         return redirigir_despues_de_anular(request.POST.get("volver_a", ""), inscripcion)
+
+
+class EquipoListView(ListaView):
+    template_name = "eventos/lista_equipos.html"
+    servicio = EquipoService
+    nombre_lista = "equipos"
+
+
+class EquipoCreateView(CrearView):
+    template_name = "eventos/crear_equipo.html"
+    form_class = EquipoForm
+    servicio = EquipoService
+    url_exito = "eventos:lista_equipos"
+    mensaje_exito = 'Equipo "{nombre}" creado exitosamente.'
+
+
+class EquipoDetailView(DetalleView):
+    template_name = "eventos/detalle_equipo.html"
+    servicio = EquipoService
+    nombre_objeto = "equipo"
+
+
+class EquipoUpdateView(EditarView):
+    template_name = "eventos/crear_equipo.html"
+    form_class = EquipoForm
+    servicio = EquipoService
+    url_exito = "eventos:lista_equipos"
+    mensaje_exito = 'Equipo "{nombre}" actualizado exitosamente.'
+
+
+class EquipoDeleteView(EliminarView):
+    template_name = "eventos/eliminar_equipo.html"
+    servicio = EquipoService
+    nombre_objeto = "equipo"
+    url_exito = "eventos:lista_equipos"
+    mensaje_exito = "Equipo eliminado exitosamente."
+
+
+class ArbitroListView(ListaView):
+    template_name = "eventos/lista_arbitros.html"
+    servicio = ArbitroService
+    nombre_lista = "arbitros"
+
+
+class ArbitroCreateView(CrearView):
+    template_name = "eventos/crear_arbitro.html"
+    form_class = ArbitroForm
+    servicio = ArbitroService
+    url_exito = "eventos:lista_arbitros"
+    mensaje_exito = 'Árbitro "{nombre} {apellido}" creado exitosamente.'
+
+
+class ArbitroDetailView(DetalleView):
+    template_name = "eventos/detalle_arbitro.html"
+    servicio = ArbitroService
+    nombre_objeto = "arbitro"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        asignaciones = AsignacionArbitroService.obtener_por_arbitro(self.objeto["id"])
+        return {**super().get_context_data(**kwargs), "asignaciones": asignaciones}
+
+
+class ArbitroUpdateView(EditarView):
+    template_name = "eventos/crear_arbitro.html"
+    form_class = ArbitroForm
+    servicio = ArbitroService
+    url_exito = "eventos:lista_arbitros"
+    mensaje_exito = 'Árbitro "{nombre} {apellido}" actualizado exitosamente.'
+
+
+class ArbitroDeleteView(EliminarView):
+    template_name = "eventos/eliminar_arbitro.html"
+    servicio = ArbitroService
+    nombre_objeto = "arbitro"
+    url_exito = "eventos:lista_arbitros"
+    mensaje_exito = "Árbitro eliminado exitosamente."
+
+
+class AsignacionArbitroListView(ListaView):
+    template_name = "eventos/lista_asignaciones_arbitros.html"
+    servicio = AsignacionArbitroService
+    nombre_lista = "asignaciones"
+
+    def filtros(self) -> dict[str, str]:
+        evento = self.request.GET.get("evento", "")
+        return {"evento": evento} if evento.isdigit() else {}
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return {
+            **super().get_context_data(**kwargs),
+            "eventos": EventoService.obtener_todos(),
+            "evento_seleccionado": self.filtros().get("evento", ""),
+        }
+
+
+class AsignacionArbitroCreateView(CrearView):
+    template_name = "eventos/crear_asignacion_arbitro.html"
+    form_class = AsignacionArbitroForm
+    servicio = AsignacionArbitroService
+    url_exito = "eventos:lista_asignaciones_arbitros"
+    mensaje_exito = "Árbitro asignado exitosamente."
+
+    def get_initial(self) -> dict[str, Any]:
+        return {
+            campo: int(self.request.GET[parametro])
+            for parametro, campo in (("evento", "evento_id"), ("arbitro", "arbitro_id"))
+            if self.request.GET.get(parametro, "").isdigit()
+        }
+
+
+class AnularAsignacionArbitroView(View):
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        asignacion = AsignacionArbitroService.obtener_por_id(pk)
+        if asignacion is None:
+            raise Http404("La asignación no existe")
+        try:
+            AsignacionArbitroService.eliminar(pk)
+        except ValidationError as error:
+            messages.error(request, mensaje_de(error))
+        else:
+            messages.success(
+                request,
+                f"Asignación de {asignacion['arbitro']['nombre_completo']} en "
+                f"\"{asignacion['evento']['nombre']}\" anulada.",
+            )
+        if request.POST.get("volver_a") == "arbitro":
+            return redirect("eventos:detalle_arbitro", pk=asignacion["arbitro_id"])
+        return redirect("eventos:lista_asignaciones_arbitros")
 
 
 def redirigir_despues_de_anular(volver_a: str, inscripcion: dict[str, Any]) -> HttpResponse:
