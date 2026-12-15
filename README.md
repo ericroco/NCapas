@@ -64,7 +64,7 @@ El proyecto sigue una arquitectura en 3 capas bien definida:
 - `nombre`: Nombre del evento
 - `deporte`: Relación ForeignKey con Deporte
 - `fecha`: Fecha y hora del evento
-- `lugar`: Lugar donde se realiza el evento
+- `sede`: Relación ForeignKey con Sede (nombre, dirección, ciudad, capacidad)
 - `descripcion`: Descripción del evento
 - `participantes`: Relación Many-to-Many con Participante (a través de EventoParticipante)
 - `fecha_creacion`: Fecha de creación del registro

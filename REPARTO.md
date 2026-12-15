@@ -42,8 +42,11 @@ Es el módulo que pide la guía (sección "Ejemplo Práctico: Agregar Equipo"). 
 ### Árbitros / Jueces — Ricardo
 CRUD de árbitro (nombre, apellido, documento único, deporte, nivel o certificación) y asignación de árbitros a eventos. Reglas: un árbitro no puede tener dos eventos a la misma hora, y solo arbitra eventos de su deporte.
 
-### Sedes / Escenarios — Daniel
-CRUD de sede (nombre, dirección, ciudad, capacidad). El campo de texto `Evento.lugar` se reemplaza por una relación con Sede. Regla: no puede haber dos eventos en la misma sede a la misma hora.
+### Sedes / Escenarios — Daniel ✅ hecha (rama `feature/sedes`)
+- ✅ CRUD de sede (nombre, dirección, ciudad, capacidad) en los tres nodos.
+- ✅ El campo de texto `Evento.lugar` se reemplazó por una relación con Sede; la migración `0004_evento_sede_datos` crea una sede por cada lugar existente.
+- ✅ Regla: no puede haber dos eventos en la misma sede a la misma hora (mismo día y misma hora de reloj en America/Guayaquil: 10:00 y 10:45 chocan, 10:00 y 11:00 no).
+- ✅ Reglas extra: el cupo máximo del evento no puede superar la capacidad de la sede, y no se elimina una sede con eventos.
 
 ### Categorías por evento — Daniel
 CRUD de categorías dentro de un evento (por ejemplo Sub-17, Femenino, Libre), con cupo máximo opcional. Regla: no se repite el nombre de una categoría dentro del mismo evento.

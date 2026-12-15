@@ -2,7 +2,7 @@ from typing import Any, Optional
 
 from django.db.models import Count, Model, QuerySet
 
-from .models import Deporte, Evento, EventoParticipante, Participante
+from .models import Deporte, Evento, EventoParticipante, Participante, Sede
 
 
 class RepositorioBase:
@@ -45,12 +45,20 @@ class ParticipanteRepository(RepositorioBase):
     modelo = Participante
 
 
+class SedeRepository(RepositorioBase):
+    modelo = Sede
+
+    @classmethod
+    def consulta(cls) -> QuerySet:
+        return Sede.objects.annotate(total_eventos=Count("eventos"))
+
+
 class EventoRepository(RepositorioBase):
     modelo = Evento
 
     @classmethod
     def consulta(cls) -> QuerySet:
-        return Evento.objects.select_related("deporte").annotate(total_inscritos=Count("participantes"))
+        return Evento.objects.select_related("deporte", "sede").annotate(total_inscritos=Count("participantes"))
 
 
 class InscripcionRepository(RepositorioBase):

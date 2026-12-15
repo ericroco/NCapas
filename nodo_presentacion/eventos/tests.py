@@ -9,7 +9,7 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from .comunicacion import ClienteHttp, NodoNoDisponible
-from .servicios_remotos import DeporteService, EventoService, InscripcionService, ParticipanteService
+from .servicios_remotos import DeporteService, EventoService, InscripcionService, ParticipanteService, SedeService
 
 
 def en_dias(dias: int) -> datetime:
@@ -27,7 +27,8 @@ def un_evento(**cambios: Any) -> dict[str, Any]:
         "deporte_id": 1,
         "deporte": {"id": 1, "nombre": "Fútbol"},
         "fecha": en_dias(3),
-        "lugar": "Estadio",
+        "sede_id": 2,
+        "sede": {"id": 2, "nombre": "Estadio Olímpico", "ciudad": "Guayaquil", "capacidad": 500},
         "descripcion": None,
         "cupo_maximo": 10,
         "total_inscritos": 1,
@@ -154,6 +155,11 @@ class DeporteVistasTests(SimpleTestCase):
 
 @patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
 class EventoVistasTests(SimpleTestCase):
+    def setUp(self) -> None:
+        sedes = patch.object(SedeService, "obtener_todos", return_value=[{"id": 2, "nombre": "Estadio Olímpico"}])
+        sedes.start()
+        self.addCleanup(sedes.stop)
+
     @patch.object(EventoService, "crear", return_value=un_evento())
     def test_crear_convierte_los_tipos_del_formulario(self, crear: MagicMock, _deportes: MagicMock) -> None:
         self.client.post(
@@ -162,14 +168,14 @@ class EventoVistasTests(SimpleTestCase):
                 "nombre": "Final",
                 "deporte_id": "1",
                 "fecha": "2030-05-10T18:30",
-                "lugar": "Estadio",
+                "sede_id": "2",
                 "descripcion": "",
                 "cupo_maximo": "20",
             },
         )
 
         datos = crear.call_args.kwargs
-        self.assertEqual((datos["deporte_id"], datos["cupo_maximo"]), (1, 20))
+        self.assertEqual((datos["deporte_id"], datos["sede_id"], datos["cupo_maximo"]), (1, 2, 20))
         self.assertTrue(timezone.is_aware(datos["fecha"]))
 
     @patch.object(EventoService, "obtener_por_id")

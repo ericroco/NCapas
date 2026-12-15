@@ -38,6 +38,23 @@ class Participante(models.Model):
         return f"{self.nombre} {self.apellido}"
 
 
+class Sede(models.Model):
+    """Modelo para representar una sede o escenario deportivo"""
+    nombre = models.CharField(max_length=150, unique=True, verbose_name="Nombre")
+    direccion = models.CharField(max_length=255, verbose_name="Dirección")
+    ciudad = models.CharField(max_length=100, verbose_name="Ciudad")
+    capacidad = models.PositiveIntegerField(verbose_name="Capacidad")
+    fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
+
+    class Meta:
+        verbose_name = "Sede"
+        verbose_name_plural = "Sedes"
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
 class Evento(models.Model):
     """Modelo para representar un evento deportivo"""
     nombre = models.CharField(max_length=200, verbose_name="Nombre")
@@ -48,7 +65,12 @@ class Evento(models.Model):
         verbose_name="Deporte"
     )
     fecha = models.DateTimeField(verbose_name="Fecha del Evento")
-    lugar = models.CharField(max_length=200, verbose_name="Lugar")
+    sede = models.ForeignKey(
+        Sede,
+        on_delete=models.PROTECT,
+        related_name='eventos',
+        verbose_name="Sede"
+    )
     descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción")
     cupo_maximo = models.PositiveIntegerField(blank=True, null=True, verbose_name="Cupo Máximo")
     participantes = models.ManyToManyField(

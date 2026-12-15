@@ -13,6 +13,7 @@ from .repositorios_remotos import (
     EventoRepository,
     InscripcionRepository,
     ParticipanteRepository,
+    SedeRepository,
 )
 from .services import DeporteService, EventoService, InscripcionService, ParticipanteService
 
@@ -27,7 +28,8 @@ def un_evento(**cambios: Any) -> dict[str, Any]:
         "nombre": "Final",
         "deporte_id": 1,
         "fecha": en_dias(3),
-        "lugar": "Estadio",
+        "sede_id": 1,
+        "sede": {"id": 1, "nombre": "Estadio", "ciudad": "Guayaquil", "capacidad": 1000},
         "descripcion": None,
         "cupo_maximo": None,
         "total_inscritos": 0,
@@ -128,8 +130,17 @@ class ParticipanteServiceTests(SimpleTestCase):
 
 @patch.object(DeporteRepository, "get_by_id", return_value={"id": 1, "nombre": "Fútbol"})
 class EventoServiceTests(SimpleTestCase):
+    def setUp(self) -> None:
+        sede = {"id": 1, "nombre": "Estadio", "capacidad": 1000}
+        for simulado in (
+            patch.object(SedeRepository, "get_by_id", return_value=sede),
+            patch.object(EventoRepository, "get_by_sede", return_value=[]),
+        ):
+            simulado.start()
+            self.addCleanup(simulado.stop)
+
     def datos_evento(self, **cambios: Any) -> dict[str, Any]:
-        return {"nombre": "Final", "deporte_id": 1, "fecha": en_dias(3), "lugar": "Estadio", **cambios}
+        return {"nombre": "Final", "deporte_id": 1, "fecha": en_dias(3), "sede_id": 1, **cambios}
 
     @patch.object(EventoRepository, "create", side_effect=lambda **datos: datos)
     def test_crear_evento_valido(self, crear: MagicMock, _deporte: MagicMock) -> None:
@@ -299,7 +310,7 @@ class ApiNegocioTests(SimpleTestCase):
         respuesta = self.enviar_json("post", "/api/eventos/", {"nombre": "Final", "fecha": "2026-12-20T15:30:00Z"})
 
         self.assertEqual(respuesta.status_code, 201)
-        self.assertIsNone(crear.call_args.kwargs["lugar"])
+        self.assertIsNone(crear.call_args.kwargs["sede_id"])
         self.assertIsInstance(crear.call_args.kwargs["fecha"], datetime)
 
     def test_json_invalido_devuelve_400(self) -> None:

@@ -1,7 +1,7 @@
 from django.urls import URLPattern, path
 
 from . import api
-from .services import DeporteService, EventoService, InscripcionService, ParticipanteService
+from .services import DeporteService, EventoService, InscripcionService, ParticipanteService, SedeService
 
 
 def rutas_servicio(
@@ -20,11 +20,12 @@ urlpatterns = [
     path("api/eventos/abiertos/", api.EventosAbiertosView.as_view(), name="eventos-abiertos"),
     *rutas_servicio("deportes", DeporteService, ("nombre", "descripcion")),
     *rutas_servicio("participantes", ParticipanteService, ("nombre", "apellido", "email", "telefono")),
+    *rutas_servicio("sedes", SedeService, ("nombre", "direccion", "ciudad", "capacidad")),
     *rutas_servicio(
         "eventos",
         EventoService,
-        ("nombre", "deporte_id", "fecha", "lugar", "descripcion", "cupo_maximo"),
-        ("deporte",),
+        ("nombre", "deporte_id", "fecha", "sede_id", "descripcion", "cupo_maximo"),
+        ("deporte", "sede"),
     ),
     *rutas_servicio(
         "inscripciones",

@@ -12,7 +12,7 @@
                     <strong>Nombre:</strong> {{ evento.nombre }}<br>
                     <strong>Deporte:</strong> {{ evento.deporte.nombre }}<br>
                     <strong>Fecha:</strong> {{ evento.fecha|date:"d/m/Y H:i" }}<br>
-                    <strong>Lugar:</strong> {{ evento.lugar }}<br>
+                    <strong>Sede:</strong> {{ evento.sede.nombre }}<br>
                     <strong>Inscritos:</strong> {{ evento.total_inscritos }}
                 </p>
                 {% if evento.total_inscritos %}

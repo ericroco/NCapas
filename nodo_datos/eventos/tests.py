@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Deporte, Evento, EventoParticipante, Participante
+from .models import Deporte, Evento, EventoParticipante, Participante, Sede
 
 
 class ApiDatosTestCase(TestCase):
@@ -14,12 +14,18 @@ class ApiDatosTestCase(TestCase):
         cuerpo = json.dumps(datos or {})
         return getattr(self.client, metodo)(ruta, data=cuerpo, content_type="application/json")
 
+    def sede(self) -> Sede:
+        sede, _ = Sede.objects.get_or_create(
+            nombre="Estadio", defaults={"direccion": "Av. 1", "ciudad": "Guayaquil", "capacidad": 1000}
+        )
+        return sede
+
     def crear_evento(self, deporte: Deporte, dias: int = 5, **extra: Any) -> Evento:
         return Evento.objects.create(
             nombre=extra.pop("nombre", "Final"),
             deporte=deporte,
             fecha=timezone.now() + timedelta(days=dias),
-            lugar="Estadio",
+            sede=self.sede(),
             **extra,
         )
 
@@ -125,7 +131,7 @@ class EventosApiTests(ApiDatosTestCase):
         respuesta = self.enviar(
             "post",
             "/api/eventos/",
-            {"nombre": "Final", "deporte_id": deporte.id, "fecha": fecha, "lugar": "Estadio"},
+            {"nombre": "Final", "deporte_id": deporte.id, "fecha": fecha, "sede_id": self.sede().id},
         )
 
         self.assertEqual(respuesta.status_code, 201)

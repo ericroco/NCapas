@@ -11,7 +11,7 @@
                 <h5 class="card-title">Información del Evento</h5>
                 <p><strong>Deporte:</strong> {{ evento.deporte.nombre }}</p>
                 <p><strong>Fecha:</strong> {{ evento.fecha|date:"d/m/Y H:i" }}</p>
-                <p><strong>Lugar:</strong> {{ evento.lugar }}</p>
+                <p><strong>Sede:</strong> <a href="{% url 'eventos:detalle_sede' evento.sede.id %}">{{ evento.sede.nombre }}</a></p>
                 <p><strong>Cupo:</strong> {{ evento.total_inscritos }} inscritos{% if evento.cupo_maximo %} de {{ evento.cupo_maximo }}{% else %} (sin límite){% endif %}</p>
                 <p><strong>Descripción:</strong> {{ evento.descripcion|default:"Sin descripción" }}</p>
                 <p><strong>Fecha de Creación:</strong> {{ evento.fecha_creacion|date:"d/m/Y H:i" }}</p>
