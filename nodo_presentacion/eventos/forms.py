@@ -92,3 +92,18 @@ class InscripcionForm(forms.Form):
 class InscripcionEnEventoForm(forms.Form):
     participante_id = forms.IntegerField(min_value=1)
     numero_inscripcion = forms.CharField(max_length=50, required=False)
+
+
+class CategoriaForm(forms.Form):
+    nombre = forms.CharField(
+        label="Nombre de la Categoría", max_length=100, widget=campo_texto("Por ejemplo: Sub-17, Femenino, Libre")
+    )
+    descripcion = forms.CharField(
+        label="Descripción", required=False, widget=area_texto("Ingrese una descripción de la categoría (opcional)")
+    )
+    cupo_maximo = forms.IntegerField(
+        label="Cupo Máximo",
+        required=False,
+        min_value=1,
+        widget=forms.NumberInput(attrs={"class": "form-control", "placeholder": "Sin límite si se deja vacío"}),
+    )

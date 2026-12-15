@@ -60,6 +60,44 @@
 
 <div class="row mt-4">
     <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h3>Categorías ({{ categorias|length }})</h3>
+            <a href="{% url 'eventos:crear_categoria' evento.id %}" class="btn btn-primary">Agregar categoría</a>
+        </div>
+        {% if error_categorias %}
+        <div class="alert alert-warning mt-2">No se pudieron cargar las categorías: {{ error_categorias }}</div>
+        {% elif categorias %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Cupo</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for categoria in categorias %}
+                    <tr>
+                        <td>{{ categoria.nombre }}</td>
+                        <td>{{ categoria.cupo_maximo|default:"Sin límite" }}</td>
+                        <td>
+                            <a href="{% url 'eventos:editar_categoria' evento.id categoria.id %}" class="btn btn-sm btn-warning">Editar</a>
+                            <a href="{% url 'eventos:eliminar_categoria' evento.id categoria.id %}" class="btn btn-sm btn-danger">Eliminar</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info mt-2">Este evento todavía no tiene categorías.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
         <h3>Participantes Inscritos ({{ inscripciones|length }})</h3>
         {% if inscripciones %}
         <div class="table-responsive">

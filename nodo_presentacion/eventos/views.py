@@ -1,3 +1,5 @@
+import logging
+from functools import cached_property
 from typing import Any
 
 from django.conf import settings
@@ -7,15 +9,19 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views import View
 
-from .forms import DeporteForm, EventoForm, InscripcionEnEventoForm, InscripcionForm, ParticipanteForm
+from .comunicacion import NodoNoDisponible
+from .forms import CategoriaForm, DeporteForm, EventoForm, InscripcionEnEventoForm, InscripcionForm, ParticipanteForm
 from .servicios_remotos import (
+    CategoriaService,
     DeporteService,
     EventoService,
     InscripcionService,
     ParticipanteService,
     estado_capa_negocio,
 )
-from .vistas_base import CrearView, DetalleView, EditarView, EliminarView, ListaView, mensaje_de
+from .vistas_base import CrearView, DetalleView, EditarView, EliminarView, ListaView, ObjetoMixin, mensaje_de
+
+logger = logging.getLogger(__name__)
 
 DESTINOS_DESPUES_DE_ANULAR = {
     "evento": ("eventos:detalle_evento", "evento_id"),
@@ -126,9 +132,17 @@ class EventoDetailView(DetalleView):
         inscripciones = InscripcionService.obtener_por_evento(self.objeto["id"])
         return {
             **super().get_context_data(**kwargs),
+            **self.contexto_categorias(),
             "inscripciones": inscripciones,
             "participantes_disponibles": self.participantes_disponibles(inscripciones),
         }
+
+    def contexto_categorias(self) -> dict[str, Any]:
+        try:
+            return {"categorias": CategoriaService.obtener_por_evento(self.objeto["id"])}
+        except NodoNoDisponible as error:
+            logger.warning("No se pudieron cargar las categorías del evento %s: %s", self.objeto["id"], error)
+            return {"categorias": [], "error_categorias": str(error)}
 
     def participantes_disponibles(self, inscripciones: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not self.objeto.get("inscripcion_abierta"):
@@ -155,6 +169,60 @@ class EventoDeleteView(EliminarView):
     nombre_objeto = "evento"
     url_exito = "eventos:lista_eventos"
     mensaje_exito = "Evento eliminado exitosamente."
+
+
+class CategoriaDeEventoMixin:
+    """Vistas de categorías anidadas en /eventos/<evento_pk>/categorias/."""
+    servicio = CategoriaService
+    nombre_objeto = "categoria"
+    kwargs: dict[str, Any]
+
+    @cached_property
+    def evento(self) -> dict[str, Any]:
+        encontrado = EventoService.obtener_por_id(self.kwargs["evento_pk"])
+        if encontrado is None:
+            raise Http404("El evento solicitado no existe")
+        return encontrado
+
+    @cached_property
+    def objeto(self) -> dict[str, Any]:
+        categoria = ObjetoMixin.objeto.func(self)
+        if categoria["evento_id"] != self.evento["id"]:
+            raise Http404("La categoría no pertenece a este evento")
+        return categoria
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        if "pk" in self.kwargs:
+            self.objeto
+        else:
+            self.evento
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return {**super().get_context_data(**kwargs), "evento": self.evento}
+
+    def guardar(self, datos: dict[str, Any]) -> dict[str, Any]:
+        return super().guardar({**datos, "evento_id": self.evento["id"]})
+
+    def redirigir_exito(self) -> HttpResponse:
+        return redirect("eventos:detalle_evento", pk=self.evento["id"])
+
+
+class CategoriaCreateView(CategoriaDeEventoMixin, CrearView):
+    template_name = "eventos/crear_categoria.html"
+    form_class = CategoriaForm
+    mensaje_exito = 'Categoría "{nombre}" creada exitosamente.'
+
+
+class CategoriaUpdateView(CategoriaDeEventoMixin, EditarView):
+    template_name = "eventos/crear_categoria.html"
+    form_class = CategoriaForm
+    mensaje_exito = 'Categoría "{nombre}" actualizada exitosamente.'
+
+
+class CategoriaDeleteView(CategoriaDeEventoMixin, EliminarView):
+    template_name = "eventos/eliminar_categoria.html"
+    mensaje_exito = "Categoría eliminada exitosamente."
 
 
 class InscripcionListView(ListaView):

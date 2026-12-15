@@ -45,8 +45,11 @@ CRUD de árbitro (nombre, apellido, documento único, deporte, nivel o certifica
 ### Sedes / Escenarios — Daniel
 CRUD de sede (nombre, dirección, ciudad, capacidad). El campo de texto `Evento.lugar` se reemplaza por una relación con Sede. Regla: no puede haber dos eventos en la misma sede a la misma hora.
 
-### Categorías por evento — Daniel
+### Categorías por evento — Daniel ✅ hecha (en rama `feature/categorias`)
 CRUD de categorías dentro de un evento (por ejemplo Sub-17, Femenino, Libre), con cupo máximo opcional. Regla: no se repite el nombre de una categoría dentro del mismo evento.
+- ✅ Modelo `Categoria` con restricción única (evento, nombre) y API `/api/categorias/` en el nodo de datos.
+- ✅ Reglas en el nodo de negocio: nombre único en el evento sin distinguir mayúsculas, espacios ni tildes en mayúscula; el cupo no supera el del evento; no se crean categorías en eventos pasados; una categoría no cambia de evento.
+- ✅ Pantallas anidadas en el detalle del evento (agregar, editar, eliminar).
 
 ### Inscripciones — Eric (va al final, depende de Equipos y Categorías)
 - ✅ Inscribir y anular inscripciones de participantes (desde el evento, desde el participante o desde el menú Inscripciones), con número de inscripción automático.

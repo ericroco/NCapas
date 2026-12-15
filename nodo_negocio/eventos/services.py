@@ -7,6 +7,7 @@ from django.core.validators import validate_email
 from django.utils import timezone
 
 from .repositorios_remotos import (
+    CategoriaRepository,
     DeporteRepository,
     EventoRepository,
     InscripcionRepository,
@@ -51,6 +52,10 @@ def cupo_valido(cupo_maximo: Any) -> Optional[int]:
     if isinstance(cupo_maximo, bool) or not isinstance(cupo_maximo, int) or cupo_maximo < 1:
         raise ValidationError("El cupo máximo debe ser un número entero mayor que cero")
     return cupo_maximo
+
+
+def nombre_normalizado(nombre: str) -> str:
+    return nombre.strip().casefold()
 
 
 def mismo_minuto(primera: datetime, segunda: datetime) -> bool:
@@ -313,3 +318,69 @@ class InscripcionService:
             if candidato not in usados:
                 return candidato
         raise ValidationError("No se pudo generar un número de inscripción")
+
+
+class CategoriaService:
+    @staticmethod
+    def obtener_todos(evento: Optional[str] = None) -> list[Registro]:
+        return CategoriaRepository.get_all(evento=evento) if evento else CategoriaRepository.get_all()
+
+    @staticmethod
+    def obtener_por_id(categoria_id: int) -> Optional[Registro]:
+        return CategoriaRepository.get_by_id(categoria_id)
+
+    @staticmethod
+    def crear(
+        evento_id: Optional[int] = None,
+        nombre: Optional[str] = None,
+        descripcion: Optional[str] = None,
+        cupo_maximo: Any = None,
+    ) -> Registro:
+        evento = registro_existente(EventoRepository, evento_id, "el evento")
+        if evento["fecha"] < timezone.now():
+            raise ValidationError("No se pueden crear categorías en eventos que ya pasaron")
+        datos = CategoriaService.datos_validados(evento, nombre, descripcion, cupo_maximo)
+        return CategoriaRepository.create(evento_id=evento["id"], **datos)
+
+    @staticmethod
+    def actualizar(
+        categoria_id: int,
+        evento_id: Optional[int] = None,
+        nombre: Optional[str] = None,
+        descripcion: Optional[str] = None,
+        cupo_maximo: Any = None,
+    ) -> Registro:
+        categoria = registro_existente(CategoriaRepository, categoria_id, "la categoría")
+        if evento_id not in (None, "") and evento_id != categoria["evento_id"]:
+            raise ValidationError("Una categoría no se puede cambiar de evento")
+        evento = registro_existente(EventoRepository, categoria["evento_id"], "el evento")
+        datos = CategoriaService.datos_validados(evento, nombre, descripcion, cupo_maximo, excluir_id=categoria["id"])
+        return CategoriaRepository.update(categoria, **datos)
+
+    @staticmethod
+    def eliminar(categoria_id: int) -> bool:
+        registro_existente(CategoriaRepository, categoria_id, "la categoría")
+        return CategoriaRepository.delete(categoria_id)
+
+    @staticmethod
+    def datos_validados(
+        evento: Registro,
+        nombre: Optional[str],
+        descripcion: Optional[str],
+        cupo_maximo: Any,
+        excluir_id: Optional[int] = None,
+    ) -> Registro:
+        nombre_limpio = texto_obligatorio(nombre, "El nombre de la categoría es obligatorio")
+        CategoriaService.validar_nombre_unico(evento["id"], nombre_limpio, excluir_id)
+        cupo = cupo_valido(cupo_maximo)
+        cupo_evento = evento.get("cupo_maximo")
+        if cupo is not None and cupo_evento is not None and cupo > cupo_evento:
+            raise ValidationError(f"El cupo de la categoría no puede superar el cupo del evento ({cupo_evento})")
+        return {"nombre": nombre_limpio, "descripcion": texto_opcional(descripcion), "cupo_maximo": cupo}
+
+    @staticmethod
+    def validar_nombre_unico(evento_id: int, nombre: str, excluir_id: Optional[int] = None) -> None:
+        buscado = nombre_normalizado(nombre)
+        for categoria in CategoriaRepository.get_by_evento(evento_id):
+            if categoria["id"] != excluir_id and nombre_normalizado(categoria["nombre"]) == buscado:
+                raise ValidationError(f"Ya existe una categoría con el nombre '{nombre}' en este evento")
