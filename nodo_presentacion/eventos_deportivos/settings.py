@@ -13,7 +13,7 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 NOMBRE_NODO = "Capa de Presentación"
 RESPONSABLE_NODO = os.environ.get("RESPONSABLE_NODO", "")
 URL_NODO_NEGOCIO = os.environ.get("URL_NODO_NEGOCIO", "http://localhost:8001")
-TIEMPO_ESPERA_SEGUNDOS = float(os.environ.get("TIEMPO_ESPERA_SEGUNDOS", "5"))
+TIEMPO_ESPERA_SEGUNDOS = float(os.environ.get("TIEMPO_ESPERA_SEGUNDOS", "10"))
 
 INSTALLED_APPS = [
     "django.contrib.messages",
