@@ -98,6 +98,77 @@
 
 <div class="row mt-4">
     <div class="col-12">
+        <h3>Equipos Inscritos ({{ equipos_inscritos|length }})</h3>
+        {% if equipos_disponibles %}
+        <form method="post" action="{% url 'eventos:inscribir_equipo_en_evento' evento.id %}" class="row g-2 align-items-end mb-3">
+            {% csrf_token %}
+            <div class="col-md-4">
+                <label for="equipo_id" class="form-label">Equipo</label>
+                <select name="equipo_id" id="equipo_id" class="form-select" required>
+                    <option value="">Seleccione un equipo</option>
+                    {% for equipo in equipos_disponibles %}
+                    <option value="{{ equipo.id }}">{{ equipo.nombre }} ({{ equipo.ciudad }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="categoria_id" class="form-label">Categoría</label>
+                <select name="categoria_id" id="categoria_id" class="form-select">
+                    <option value="">Sin categoría</option>
+                    {% for categoria in categorias %}
+                    <option value="{{ categoria.id }}">{{ categoria.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="numero_inscripcion_equipo" class="form-label">Número (opcional)</label>
+                <input type="text" name="numero_inscripcion" id="numero_inscripcion_equipo" maxlength="50" class="form-control" placeholder="Automático">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-success w-100">Inscribir equipo</button>
+            </div>
+        </form>
+        {% endif %}
+        {% if equipos_inscritos %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Número</th>
+                        <th>Equipo</th>
+                        <th>Categoría</th>
+                        <th>Inscrito el</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inscripcion in equipos_inscritos %}
+                    <tr>
+                        <td>{{ inscripcion.numero_inscripcion }}</td>
+                        <td>{{ inscripcion.equipo.nombre }} <small class="text-muted">({{ inscripcion.equipo.ciudad }})</small></td>
+                        <td>{{ inscripcion.categoria.nombre|default:"Sin categoría" }}</td>
+                        <td>{{ inscripcion.fecha_inscripcion|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            <a href="{% url 'eventos:detalle_equipo' inscripcion.equipo_id %}" class="btn btn-sm btn-info">Ver</a>
+                            <form method="post" action="{% url 'eventos:anular_inscripcion_equipo' inscripcion.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="volver_a" value="evento">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">No hay equipos inscritos en este evento.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
         <h3>Participantes Inscritos ({{ inscripciones|length }})</h3>
         {% if inscripciones %}
         <div class="table-responsive">

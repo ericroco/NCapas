@@ -207,3 +207,29 @@ class AsignacionArbitro(models.Model):
 
     def __str__(self):
         return f"{self.arbitro.nombre_completo} - {self.evento.nombre}"
+
+
+class InscripcionEquipo(models.Model):
+    evento = models.ForeignKey(
+        Evento, on_delete=models.CASCADE, related_name="inscripciones_equipos", verbose_name="Evento"
+    )
+    equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name="inscripciones", verbose_name="Equipo")
+    categoria = models.ForeignKey(
+        Categoria,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inscripciones_equipos",
+        verbose_name="Categoría",
+    )
+    numero_inscripcion = models.CharField(max_length=50, verbose_name="Número de Inscripción")
+    fecha_inscripcion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Inscripción")
+
+    class Meta:
+        verbose_name = "Inscripción de Equipo"
+        verbose_name_plural = "Inscripciones de Equipos"
+        ordering = ["-fecha_inscripcion"]
+        constraints = [models.UniqueConstraint(fields=["evento", "equipo"], name="equipo_unico_por_evento")]
+
+    def __str__(self) -> str:
+        return f"{self.equipo.nombre} - {self.evento.nombre}"

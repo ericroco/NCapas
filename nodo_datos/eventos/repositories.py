@@ -10,6 +10,7 @@ from .models import (
     Equipo,
     Evento,
     EventoParticipante,
+    InscripcionEquipo,
     Participante,
     Sede,
 )
@@ -109,3 +110,11 @@ class AsignacionArbitroRepository(RepositorioBase):
     @classmethod
     def consulta(cls) -> QuerySet:
         return AsignacionArbitro.objects.select_related("evento", "evento__deporte", "evento__sede", "arbitro")
+
+
+class InscripcionEquipoRepository(RepositorioBase):
+    modelo = InscripcionEquipo
+
+    @classmethod
+    def consulta(cls) -> QuerySet:
+        return InscripcionEquipo.objects.select_related("evento", "evento__deporte", "equipo", "categoria")

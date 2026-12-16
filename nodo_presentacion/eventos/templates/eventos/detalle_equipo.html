@@ -27,4 +27,45 @@
         </div>
     </div>
 </div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>Eventos Inscritos ({{ inscripciones|length }})</h3>
+        {% if inscripciones %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Número</th>
+                        <th>Evento</th>
+                        <th>Fecha del Evento</th>
+                        <th>Categoría</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inscripcion in inscripciones %}
+                    <tr>
+                        <td>{{ inscripcion.numero_inscripcion }}</td>
+                        <td>{{ inscripcion.evento.nombre }}</td>
+                        <td>{{ inscripcion.evento.fecha|date:"d/m/Y H:i" }}</td>
+                        <td>{{ inscripcion.categoria.nombre|default:"Sin categoría" }}</td>
+                        <td>
+                            <a href="{% url 'eventos:detalle_evento' inscripcion.evento_id %}" class="btn btn-sm btn-info">Ver evento</a>
+                            <form method="post" action="{% url 'eventos:anular_inscripcion_equipo' inscripcion.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="volver_a" value="equipo">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Anular</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">Este equipo no está inscrito en ningún evento.</div>
+        {% endif %}
+    </div>
+</div>
 {% endblock %}

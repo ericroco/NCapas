@@ -589,6 +589,12 @@ class AsignacionArbitroServiceTests(SimpleTestCase):
         otro = evento_de_futbol(id=2, fecha=en_dias(4) + timedelta(hours=3))
         self.assertTrue(self.asignar(evento_de_futbol(fecha=en_dias(4)), [], [una_asignacion(otro)]).called)
 
+    def test_eventos_separados_por_menos_de_una_hora_chocan(self, _arbitro: MagicMock) -> None:
+        fecha = en_dias(4)
+        otro = evento_de_futbol(id=2, nombre="Semifinal", fecha=fecha + timedelta(minutes=30))
+        with self.assertRaisesMessage(ValidationError, "ya tiene asignado el evento 'Semifinal' a la misma hora"):
+            self.asignar(evento_de_futbol(fecha=fecha), [], [una_asignacion(otro)])
+
     def test_no_se_asigna_dos_veces(self, _arbitro: MagicMock) -> None:
         evento = evento_de_futbol()
         with self.assertRaisesMessage(ValidationError, "ya está asignado a este evento"):

@@ -149,3 +149,19 @@ class AsignacionArbitroRepository(RepositorioRemoto):
     @classmethod
     def get_by_arbitro(cls, arbitro_id: int) -> list[Registro]:
         return cls.get_all(arbitro=arbitro_id)
+
+
+class InscripcionEquipoRepository(RepositorioRemoto):
+    recurso = "inscripciones-equipos"
+
+    @classmethod
+    def get_by_evento(cls, evento_id: int) -> list[Registro]:
+        return cls.get_all(evento=evento_id)
+
+    @classmethod
+    def get_by_equipo(cls, equipo_id: int) -> list[Registro]:
+        return cls.get_all(equipo=equipo_id)
+
+    @classmethod
+    def get_by_categoria(cls, categoria_id: int) -> list[Registro]:
+        return cls.get_all(categoria=categoria_id)

@@ -16,6 +16,7 @@ from .servicios_remotos import (
     DeporteService,
     EquipoService,
     EventoService,
+    InscripcionEquipoService,
     InscripcionService,
     ParticipanteService,
     SedeService,
@@ -163,6 +164,8 @@ class DeporteVistasTests(SimpleTestCase):
         eventos.assert_called_once_with(deporte=1)
 
 
+@patch.object(InscripcionEquipoService, "obtener_todos", new=MagicMock(return_value=[]))
+@patch.object(EquipoService, "obtener_todos", new=MagicMock(return_value=[]))
 @patch.object(CategoriaService, "obtener_por_evento", new=MagicMock(return_value=[]))
 @patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
 class EventoVistasTests(SimpleTestCase):
@@ -351,6 +354,7 @@ def un_equipo(**cambios: Any) -> dict[str, Any]:
     }
 
 
+@patch.object(InscripcionEquipoService, "obtener_todos", new=MagicMock(return_value=[]))
 @patch.object(DeporteService, "obtener_todos", return_value=[un_deporte()])
 class EquipoVistasTests(SimpleTestCase):
     @patch.object(EquipoService, "obtener_todos", return_value=[un_equipo(), un_equipo(id=6, nombre="Tigres")])

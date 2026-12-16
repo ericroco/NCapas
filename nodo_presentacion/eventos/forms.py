@@ -108,6 +108,12 @@ class InscripcionEnEventoForm(forms.Form):
     numero_inscripcion = forms.CharField(max_length=50, required=False)
 
 
+class InscripcionEquipoEnEventoForm(forms.Form):
+    equipo_id = forms.IntegerField(min_value=1)
+    categoria_id = forms.IntegerField(min_value=1, required=False)
+    numero_inscripcion = forms.CharField(max_length=50, required=False)
+
+
 class CategoriaForm(forms.Form):
     nombre = forms.CharField(
         label="Nombre de la Categoría", max_length=100, widget=campo_texto("Por ejemplo: Sub-17, Femenino, Libre")

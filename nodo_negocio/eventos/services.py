@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from itertools import count
 from typing import Any, Optional
 
@@ -13,6 +13,7 @@ from .repositorios_remotos import (
     DeporteRepository,
     EquipoRepository,
     EventoRepository,
+    InscripcionEquipoRepository,
     InscripcionRepository,
     ParticipanteRepository,
     RepositorioRemoto,
@@ -21,6 +22,8 @@ from .repositorios_remotos import (
 
 Registro = dict[str, Any]
 FORMATO_NUMERO_INSCRIPCION = "EV{evento:03d}-{secuencia:04d}"
+FORMATO_NUMERO_INSCRIPCION_EQUIPO = "EQ{evento:03d}-{secuencia:03d}"
+SEPARACION_MINIMA_ENTRE_EVENTOS = timedelta(hours=1)
 LONGITUD_MAXIMA_NUMERO_INSCRIPCION = 50
 CANTIDAD_EVENTOS_PROXIMOS = 5
 
@@ -64,26 +67,18 @@ def capacidad_valida(capacidad: Any) -> int:
     return capacidad
 
 
-def franja_horaria(fecha: datetime) -> tuple[date, int]:
-    """Día y hora de reloj del evento en la zona horaria local (settings.TIME_ZONE)."""
-    local = timezone.localtime(fecha)
-    return local.date(), local.hour
+def misma_franja_horaria(primera: datetime, segunda: datetime) -> bool:
+    return abs(primera - segunda) < SEPARACION_MINIMA_ENTRE_EVENTOS
 
 
 def validar_horario_de_sede(sede_id: int, fecha: datetime, excluir_id: Optional[int] = None) -> None:
-    """Regla: no puede haber dos eventos en la misma sede a la misma hora.
-
-    Dos eventos chocan si están en la misma sede, el mismo día y la misma hora de reloj
-    en la zona horaria local (America/Guayaquil): 10:00 y 10:45 chocan, 10:00 y 11:00 no.
-    Al actualizar se excluye el propio evento (excluir_id).
-    """
-    franja = franja_horaria(fecha)
     for otro in EventoRepository.get_by_sede(sede_id):
-        if otro["id"] != excluir_id and franja_horaria(otro["fecha"]) == franja:
-            dia, hora = franja
+        if otro["id"] != excluir_id and misma_franja_horaria(otro["fecha"], fecha):
+            hora_local = timezone.localtime(otro["fecha"])
             raise ValidationError(
                 f"La sede '{otro['sede']['nombre']}' ya tiene el evento '{otro['nombre']}' "
-                f"programado el {dia:%d/%m/%Y} a las {hora:02d}:00"
+                f"programado el {hora_local:%d/%m/%Y} a las {hora_local:%H:%M}. "
+                "Los eventos de una misma sede deben estar separados al menos una hora"
             )
 
 
@@ -350,6 +345,7 @@ class EventoService:
             )
         validar_horario_de_sede(datos["sede_id"], fecha_evento, excluir_id=evento["id"])
         validar_cambio_de_evento_con_arbitros(evento, datos["deporte_id"], fecha_evento)
+        validar_cambio_de_deporte_con_equipos(evento, datos["deporte_id"])
         return EventoRepository.update(evento, fecha=fecha_evento, **datos)
 
     @staticmethod
@@ -419,7 +415,12 @@ class InscripcionService:
         return InscripcionRepository.delete(inscripcion_id)
 
     @staticmethod
-    def numero_para(evento_id: int, numero_solicitado: Optional[str], inscripciones: list[Registro]) -> str:
+    def numero_para(
+        evento_id: int,
+        numero_solicitado: Optional[str],
+        inscripciones: list[Registro],
+        formato: str = FORMATO_NUMERO_INSCRIPCION,
+    ) -> str:
         usados = {inscripcion["numero_inscripcion"] for inscripcion in inscripciones}
         numero_limpio = texto_opcional(numero_solicitado)
         if numero_limpio:
@@ -431,7 +432,7 @@ class InscripcionService:
                 raise ValidationError(f"El número de inscripción '{numero_limpio}' ya está asignado en este evento")
             return numero_limpio
         for secuencia in count(len(inscripciones) + 1):
-            candidato = FORMATO_NUMERO_INSCRIPCION.format(evento=evento_id, secuencia=secuencia)
+            candidato = formato.format(evento=evento_id, secuencia=secuencia)
             if candidato not in usados:
                 return candidato
         raise ValidationError("No se pudo generar un número de inscripción")
@@ -472,11 +473,22 @@ class CategoriaService:
             raise ValidationError("Una categoría no se puede cambiar de evento")
         evento = registro_existente(EventoRepository, categoria["evento_id"], "el evento")
         datos = CategoriaService.datos_validados(evento, nombre, descripcion, cupo_maximo, excluir_id=categoria["id"])
+        equipos_inscritos = len(InscripcionEquipoRepository.get_by_categoria(categoria["id"]))
+        if datos["cupo_maximo"] is not None and datos["cupo_maximo"] < equipos_inscritos:
+            raise ValidationError(
+                f"El cupo de la categoría no puede ser menor que los {equipos_inscritos} equipos ya inscritos"
+            )
         return CategoriaRepository.update(categoria, **datos)
 
     @staticmethod
     def eliminar(categoria_id: int) -> bool:
-        registro_existente(CategoriaRepository, categoria_id, "la categoría")
+        categoria = registro_existente(CategoriaRepository, categoria_id, "la categoría")
+        equipos_inscritos = InscripcionEquipoRepository.get_by_categoria(categoria_id)
+        if equipos_inscritos:
+            raise ValidationError(
+                f"No se puede eliminar la categoría '{categoria['nombre']}' porque tiene "
+                f"{len(equipos_inscritos)} equipo(s) inscrito(s). Anule primero esas inscripciones"
+            )
         return CategoriaRepository.delete(categoria_id)
 
     @staticmethod
@@ -544,11 +556,22 @@ class EquipoService:
         equipo = registro_existente(EquipoRepository, equipo_id, "el equipo")
         datos = EquipoService.datos_validados(nombre, deporte_id, ciudad, fecha_fundacion)
         EquipoService.validar_nombre_unico(datos["nombre"], excluir_id=equipo["id"])
+        if datos["deporte_id"] != equipo["deporte_id"] and inscripciones_de_equipo_vigentes(equipo["id"]):
+            raise ValidationError(
+                f"No se puede cambiar el deporte del equipo '{equipo['nombre']}' porque está inscrito en "
+                "eventos próximos. Anule primero esas inscripciones"
+            )
         return EquipoRepository.update(equipo, **datos)
 
     @staticmethod
     def eliminar(equipo_id: int) -> bool:
-        registro_existente(EquipoRepository, equipo_id, "el equipo")
+        equipo = registro_existente(EquipoRepository, equipo_id, "el equipo")
+        vigentes = inscripciones_de_equipo_vigentes(equipo_id)
+        if vigentes:
+            raise ValidationError(
+                f"No se puede eliminar el equipo '{equipo['nombre']}' porque está inscrito en "
+                f"{len(vigentes)} evento(s) próximo(s). Anule primero esas inscripciones"
+            )
         return EquipoRepository.delete(equipo_id)
 
     @staticmethod
@@ -584,7 +607,7 @@ def asignaciones_vigentes(arbitro_id: int) -> list[Registro]:
 def evento_a_la_misma_hora(arbitro_id: int, fecha: datetime, excluir_evento_id: Optional[int] = None) -> Optional[Registro]:
     for asignacion in AsignacionArbitroRepository.get_by_arbitro(arbitro_id):
         evento = asignacion["evento"]
-        if evento["id"] != excluir_evento_id and mismo_minuto(evento["fecha"], fecha):
+        if evento["id"] != excluir_evento_id and misma_franja_horaria(evento["fecha"], fecha):
             return evento
     return None
 
@@ -727,3 +750,85 @@ class AsignacionArbitroService:
         if asignacion["evento"]["fecha"] < timezone.now():
             raise ValidationError("No se puede anular la asignación de un evento que ya se realizó")
         return AsignacionArbitroRepository.delete(asignacion_id)
+
+
+def inscripciones_de_equipo_vigentes(equipo_id: int) -> list[Registro]:
+    ahora = timezone.now()
+    return [
+        inscripcion
+        for inscripcion in InscripcionEquipoRepository.get_by_equipo(equipo_id)
+        if inscripcion["evento"]["fecha"] >= ahora
+    ]
+
+
+def validar_cambio_de_deporte_con_equipos(evento: Registro, deporte_id: int) -> None:
+    if deporte_id != evento["deporte_id"] and InscripcionEquipoRepository.get_by_evento(evento["id"]):
+        raise ValidationError(
+            "No se puede cambiar el deporte de un evento con equipos inscritos. Anule primero esas inscripciones"
+        )
+
+
+class InscripcionEquipoService:
+    @staticmethod
+    def obtener_todos(
+        evento: Optional[str] = None, equipo: Optional[str] = None, categoria: Optional[str] = None
+    ) -> list[Registro]:
+        filtros = {"evento": evento, "equipo": equipo, "categoria": categoria}
+        return InscripcionEquipoRepository.get_all(**{clave: valor for clave, valor in filtros.items() if valor})
+
+    @staticmethod
+    def obtener_por_id(inscripcion_id: int) -> Optional[Registro]:
+        return InscripcionEquipoRepository.get_by_id(inscripcion_id)
+
+    @staticmethod
+    def crear(
+        evento_id: Optional[int] = None,
+        equipo_id: Optional[int] = None,
+        categoria_id: Optional[int] = None,
+        numero_inscripcion: Optional[str] = None,
+    ) -> Registro:
+        evento = registro_existente(EventoRepository, evento_id, "el evento")
+        equipo = registro_existente(EquipoRepository, equipo_id, "el equipo")
+        if evento["fecha"] < timezone.now():
+            raise ValidationError("No se pueden inscribir equipos en eventos que ya se realizaron")
+        if equipo["deporte_id"] != evento["deporte_id"]:
+            raise ValidationError(
+                f"El equipo '{equipo['nombre']}' es de {equipo['deporte']['nombre']} y el evento "
+                f"'{evento['nombre']}' es de {evento['deporte']['nombre']}"
+            )
+        inscripciones = InscripcionEquipoRepository.get_by_evento(evento["id"])
+        if any(inscripcion["equipo_id"] == equipo["id"] for inscripcion in inscripciones):
+            raise ValidationError(f"El equipo '{equipo['nombre']}' ya está inscrito en este evento")
+        categoria = InscripcionEquipoService.categoria_con_cupo(categoria_id, evento, inscripciones)
+        return InscripcionEquipoRepository.create(
+            evento_id=evento["id"],
+            equipo_id=equipo["id"],
+            categoria_id=categoria["id"] if categoria else None,
+            numero_inscripcion=InscripcionService.numero_para(
+                evento["id"], numero_inscripcion, inscripciones, FORMATO_NUMERO_INSCRIPCION_EQUIPO
+            ),
+        )
+
+    @staticmethod
+    def eliminar(inscripcion_id: int) -> bool:
+        inscripcion = registro_existente(InscripcionEquipoRepository, inscripcion_id, "la inscripción del equipo")
+        if inscripcion["evento"]["fecha"] < timezone.now():
+            raise ValidationError("No se puede anular la inscripción de un evento que ya se realizó")
+        return InscripcionEquipoRepository.delete(inscripcion_id)
+
+    @staticmethod
+    def categoria_con_cupo(
+        categoria_id: Optional[int], evento: Registro, inscripciones: list[Registro]
+    ) -> Optional[Registro]:
+        if categoria_id in (None, ""):
+            return None
+        categoria = registro_existente(CategoriaRepository, categoria_id, "la categoría")
+        if categoria["evento_id"] != evento["id"]:
+            raise ValidationError(
+                f"La categoría '{categoria['nombre']}' no pertenece al evento '{evento['nombre']}'"
+            )
+        cupo = categoria["cupo_maximo"]
+        ocupados = sum(1 for inscripcion in inscripciones if inscripcion["categoria_id"] == categoria["id"])
+        if cupo is not None and ocupados >= cupo:
+            raise ValidationError(f"La categoría '{categoria['nombre']}' alcanzó su cupo máximo de {cupo} equipos")
+        return categoria

@@ -9,7 +9,13 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from .comunicacion import NodoNoDisponible
-from .servicios_remotos import CategoriaService, EventoService, InscripcionService
+from .servicios_remotos import (
+    CategoriaService,
+    EquipoService,
+    EventoService,
+    InscripcionEquipoService,
+    InscripcionService,
+)
 
 
 def en_dias(dias: int) -> datetime:
@@ -51,6 +57,8 @@ def mensajes(respuesta: HttpResponse) -> list[str]:
     return [str(mensaje) for mensaje in get_messages(respuesta.wsgi_request)]
 
 
+@patch.object(InscripcionEquipoService, "obtener_todos", new=MagicMock(return_value=[]))
+@patch.object(EquipoService, "obtener_todos", new=MagicMock(return_value=[]))
 @patch.object(EventoService, "obtener_por_id", return_value=un_evento())
 class CategoriaVistasTests(SimpleTestCase):
     @patch.object(CategoriaService, "crear", return_value=una_categoria())

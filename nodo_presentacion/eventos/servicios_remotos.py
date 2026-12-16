@@ -123,3 +123,15 @@ class AsignacionArbitroService(ServicioRemoto):
     @classmethod
     def obtener_por_arbitro(cls, arbitro_id: int) -> list[Registro]:
         return cls.obtener_todos(arbitro=arbitro_id)
+
+
+class InscripcionEquipoService(ServicioRemoto):
+    recurso = "inscripciones-equipos"
+
+    @classmethod
+    def obtener_por_evento(cls, evento_id: int) -> list[Registro]:
+        return cls.obtener_todos(evento=evento_id)
+
+    @classmethod
+    def obtener_por_equipo(cls, equipo_id: int) -> list[Registro]:
+        return cls.obtener_todos(equipo=equipo_id)

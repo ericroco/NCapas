@@ -129,6 +129,13 @@ class ReglaHorarioSedeTests(SimpleTestCase):
     def test_otra_hora_en_la_misma_sede_no_choca(self, *_simulados: MagicMock) -> None:
         self.assertEqual(self.crear(fecha=a_las(11))["sede_id"], 1)
 
+    def test_menos_de_una_hora_aunque_cambie_la_hora_de_reloj_choca(self, *_simulados: MagicMock) -> None:
+        with self.assertRaisesMessage(ValidationError, "ya tiene el evento 'Clásico' programado"):
+            self.crear(fecha=a_las(9, 30))
+
+    def test_una_hora_exacta_antes_no_choca(self, *_simulados: MagicMock) -> None:
+        self.assertEqual(self.crear(fecha=a_las(9))["sede_id"], 1)
+
     def test_otro_dia_a_la_misma_hora_no_choca(self, *_simulados: MagicMock) -> None:
         self.assertEqual(self.crear(fecha=a_las(10, dias=11))["nombre"], "Final")
 

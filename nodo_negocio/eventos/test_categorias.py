@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 from django.utils import timezone
 
-from .repositorios_remotos import CategoriaRepository, EventoRepository
+from .repositorios_remotos import CategoriaRepository, EventoRepository, InscripcionEquipoRepository
 from .services import CategoriaService
 
 
@@ -97,6 +97,7 @@ class CrearCategoriaTests(SimpleTestCase):
             CategoriaService.crear(evento_id=99, nombre="Sub-15")
 
 
+@patch.object(InscripcionEquipoRepository, "get_by_categoria", return_value=[])
 @patch.object(CategoriaRepository, "update", side_effect=actualizar_simulado)
 @patch.object(CategoriaRepository, "get_by_evento", return_value=[una_categoria(), una_categoria(id=6, nombre="Libre")])
 @patch.object(CategoriaRepository, "get_by_id", return_value=una_categoria())
@@ -116,7 +117,7 @@ class ActualizarCategoriaTests(SimpleTestCase):
             CategoriaService.actualizar(5, evento_id=1, nombre=" LIBRE ")
 
     def test_cambiar_de_evento_falla(self, _evento: MagicMock, _categoria: MagicMock, _categorias: MagicMock,
-                                     actualizar: MagicMock) -> None:
+                                     actualizar: MagicMock, *_simulados: MagicMock) -> None:
         with self.assertRaisesMessage(ValidationError, "no se puede cambiar de evento"):
             CategoriaService.actualizar(5, evento_id=2, nombre="Sub-17")
         actualizar.assert_not_called()
@@ -129,9 +130,10 @@ class ActualizarCategoriaTests(SimpleTestCase):
 
 
 class EliminarCategoriaTests(SimpleTestCase):
+    @patch.object(InscripcionEquipoRepository, "get_by_categoria", return_value=[])
     @patch.object(CategoriaRepository, "delete", return_value=True)
     @patch.object(CategoriaRepository, "get_by_id", return_value=una_categoria())
-    def test_eliminar(self, _obtener: MagicMock, borrar: MagicMock) -> None:
+    def test_eliminar(self, _obtener: MagicMock, borrar: MagicMock, _equipos: MagicMock) -> None:
         self.assertTrue(CategoriaService.eliminar(5))
         borrar.assert_called_once_with(5)
 

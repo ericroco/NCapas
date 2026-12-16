@@ -10,6 +10,7 @@ from .repositories import (
     DeporteRepository,
     EquipoRepository,
     EventoRepository,
+    InscripcionEquipoRepository,
     InscripcionRepository,
     ParticipanteRepository,
     SedeRepository,
@@ -22,6 +23,7 @@ from .serializers import (
     serializar_equipo,
     serializar_evento,
     serializar_inscripcion,
+    serializar_inscripcion_equipo,
     serializar_participante,
     serializar_sede,
 )
@@ -110,5 +112,12 @@ urlpatterns = [
         serializar_asignacion_arbitro,
         ("evento_id", "arbitro_id"),
         {"evento": "evento_id", "arbitro": "arbitro_id"},
+    ),
+    *rutas_recurso(
+        "inscripciones-equipos",
+        InscripcionEquipoRepository,
+        serializar_inscripcion_equipo,
+        ("evento_id", "equipo_id", "categoria_id", "numero_inscripcion"),
+        {"evento": "evento_id", "equipo": "equipo_id", "categoria": "categoria_id"},
     ),
 ]

@@ -8,6 +8,7 @@ from .services import (
     DeporteService,
     EquipoService,
     EventoService,
+    InscripcionEquipoService,
     InscripcionService,
     ParticipanteService,
     SedeService,
@@ -54,4 +55,10 @@ urlpatterns = [
         "arbitros", ArbitroService, ("nombre", "apellido", "documento", "deporte_id", "nivel"), ("deporte",)
     ),
     *rutas_servicio("asignaciones-arbitros", AsignacionArbitroService, ("evento_id", "arbitro_id"), ("evento", "arbitro")),
+    *rutas_servicio(
+        "inscripciones-equipos",
+        InscripcionEquipoService,
+        ("evento_id", "equipo_id", "categoria_id", "numero_inscripcion"),
+        ("evento", "equipo", "categoria"),
+    ),
 ]

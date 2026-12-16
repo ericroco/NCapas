@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views import View
 
 from .forms import (
@@ -17,6 +18,7 @@ from .forms import (
     EquipoForm,
     EventoForm,
     InscripcionEnEventoForm,
+    InscripcionEquipoEnEventoForm,
     InscripcionForm,
     ParticipanteForm,
     SedeForm,
@@ -29,6 +31,7 @@ from .servicios_remotos import (
     DeporteService,
     EquipoService,
     EventoService,
+    InscripcionEquipoService,
     InscripcionService,
     ParticipanteService,
     SedeService,
@@ -188,6 +191,7 @@ class EventoDetailView(DetalleView):
         return {
             **super().get_context_data(**kwargs),
             **self.contexto_categorias(),
+            **self.contexto_equipos(),
             "inscripciones": inscripciones,
             "participantes_disponibles": self.participantes_disponibles(inscripciones),
         }
@@ -198,6 +202,20 @@ class EventoDetailView(DetalleView):
         except NodoNoDisponible as error:
             logger.warning("No se pudieron cargar las categorías del evento %s: %s", self.objeto["id"], error)
             return {"categorias": [], "error_categorias": str(error)}
+
+    def contexto_equipos(self) -> dict[str, Any]:
+        inscritos = InscripcionEquipoService.obtener_por_evento(self.objeto["id"])
+        return {"equipos_inscritos": inscritos, "equipos_disponibles": self.equipos_disponibles(inscritos)}
+
+    def equipos_disponibles(self, inscritos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if self.objeto["fecha"] < timezone.now():
+            return []
+        ya_inscritos = {inscripcion["equipo_id"] for inscripcion in inscritos}
+        return [
+            equipo
+            for equipo in EquipoService.obtener_por_deporte(self.objeto["deporte_id"])
+            if equipo["id"] not in ya_inscritos
+        ]
 
     def participantes_disponibles(self, inscripciones: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not self.objeto.get("inscripcion_abierta"):
@@ -369,6 +387,10 @@ class EquipoDetailView(DetalleView):
     servicio = EquipoService
     nombre_objeto = "equipo"
 
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        inscripciones = InscripcionEquipoService.obtener_por_equipo(self.objeto["id"])
+        return {**super().get_context_data(**kwargs), "inscripciones": inscripciones}
+
 
 class EquipoUpdateView(EditarView):
     template_name = "eventos/crear_equipo.html"
@@ -511,3 +533,50 @@ def nodos(request: HttpRequest) -> HttpResponse:
         "datos": negocio.get("capa_datos"),
     }
     return render(request, "eventos/nodos.html", contexto)
+
+
+def mensaje_equipo_inscrito(inscripcion: dict[str, Any]) -> str:
+    categoria = inscripcion.get("categoria")
+    en_categoria = f" en {categoria['nombre']}" if categoria else ""
+    return (
+        f"Equipo {inscripcion['equipo']['nombre']} inscrito{en_categoria} "
+        f"con el número {inscripcion['numero_inscripcion']}."
+    )
+
+
+class InscribirEquipoEnEventoView(View):
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        formulario = InscripcionEquipoEnEventoForm(request.POST)
+        if not formulario.is_valid():
+            messages.error(request, "Seleccione un equipo para inscribir.")
+            return redirect("eventos:detalle_evento", pk=pk)
+        try:
+            inscripcion = InscripcionEquipoService.crear(evento_id=pk, **formulario.cleaned_data)
+        except ValidationError as error:
+            messages.error(request, mensaje_de(error))
+        else:
+            messages.success(request, mensaje_equipo_inscrito(inscripcion))
+        return redirect("eventos:detalle_evento", pk=pk)
+
+
+class AnularInscripcionEquipoView(View):
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        inscripcion = InscripcionEquipoService.obtener_por_id(pk)
+        if inscripcion is None:
+            raise Http404("La inscripción del equipo no existe")
+        try:
+            InscripcionEquipoService.eliminar(pk)
+        except ValidationError as error:
+            messages.error(request, mensaje_de(error))
+        else:
+            messages.success(
+                request,
+                f"Inscripción de {inscripcion['equipo']['nombre']} en \"{inscripcion['evento']['nombre']}\" anulada.",
+            )
+        if request.POST.get("volver_a") == "equipo":
+            return redirect("eventos:detalle_equipo", pk=inscripcion["equipo_id"])
+        return redirect("eventos:detalle_evento", pk=inscripcion["evento_id"])

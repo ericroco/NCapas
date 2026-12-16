@@ -8,6 +8,7 @@ from .models import (
     Equipo,
     Evento,
     EventoParticipante,
+    InscripcionEquipo,
     Participante,
     Sede,
 )
@@ -149,4 +150,26 @@ def serializar_asignacion_arbitro(asignacion: AsignacionArbitro) -> dict[str, An
             "documento": arbitro.documento,
         },
         "fecha_asignacion": asignacion.fecha_asignacion,
+    }
+
+
+def serializar_inscripcion_equipo(inscripcion: InscripcionEquipo) -> dict[str, Any]:
+    evento = inscripcion.evento
+    equipo = inscripcion.equipo
+    categoria = inscripcion.categoria
+    return {
+        "id": inscripcion.id,
+        "evento_id": evento.id,
+        "equipo_id": equipo.id,
+        "categoria_id": inscripcion.categoria_id,
+        "evento": {
+            "id": evento.id,
+            "nombre": evento.nombre,
+            "fecha": evento.fecha,
+            "deporte": {"id": evento.deporte.id, "nombre": evento.deporte.nombre},
+        },
+        "equipo": {"id": equipo.id, "nombre": equipo.nombre, "ciudad": equipo.ciudad},
+        "categoria": {"id": categoria.id, "nombre": categoria.nombre} if categoria else None,
+        "numero_inscripcion": inscripcion.numero_inscripcion,
+        "fecha_inscripcion": inscripcion.fecha_inscripcion,
     }
