@@ -14,8 +14,8 @@ Cada integrante levanta solo su nodo en su PC. Las tres PCs se ven por **Tailsca
 | Integrante | Nodo | Puerto | Carpeta | IP de Tailscale (red de Eric) |
 |---|---|---|---|---|
 | Eric | Presentación | 8000 | `nodo_presentacion` | `100.120.214.108` |
-| Daniel | Negocio | 8001 | `nodo_negocio` | (anotar al entrar a la red de Eric) |
-| Ricardo | Datos | 8002 | `nodo_datos` | (anotar al entrar a la red de Eric) |
+| Daniel | Negocio | 8001 | `nodo_negocio` | `100.87.92.124` |
+| Ricardo | Datos | 8002 | `nodo_datos` | `100.74.56.78` |
 
 ## Orden de trabajo
 
@@ -92,16 +92,16 @@ No sirve tener una red de Tailscale propia y compartir la máquina: así Eric ve
 
 - [x] Crear la red de Tailscale (Eric es el dueño). MagicDNS activado.
 - [x] Invitar a Daniel y a Ricardo (los dos ya aceptaron).
-- [ ] En la consola de Tailscale → Machines: tienen que aparecer las 3 PCs. Si alguna dice "Needs approval", aprobarla.
+- [x] En la consola de Tailscale → Machines: tienen que aparecer las 3 PCs. Si alguna dice "Needs approval", aprobarla.
 - [x] Abrir el puerto 8000 en el firewall.
 - [x] Crear `nodo_presentacion/.env` y levantar el nodo.
-- [ ] Cuando Daniel pase su IP nueva, ponerla en `nodo_presentacion/.env`:
+- [x] Cuando Daniel pase su IP nueva, ponerla en `nodo_presentacion/.env`:
   ```
   RESPONSABLE_NODO=Eric
   URL_NODO_NEGOCIO=http://<IP de Daniel>:8001
   ```
   y reiniciar: `docker compose up --build -d`
-- [ ] Abrir `http://localhost:8000/nodos/`: las tres capas tienen que salir "En línea" con su responsable.
+- [x] Abrir `http://localhost:8000/nodos/`: las tres capas tienen que salir "En línea" con su responsable.
 
 ## Si algo falla
 
