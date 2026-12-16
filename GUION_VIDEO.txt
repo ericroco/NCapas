@@ -1,159 +1,109 @@
 GUION DEL VIDEO - EVENTOS DEPORTIVOS, ARQUITECTURA N-CAPAS
 ============================================================
 
-Duración total: 5:00 (3:00 del programa corriendo en Docker + 2:00 de los 3 nodos).
-Margen: ±10 segundos por persona.
+Duración total: 5:00. Margen: ±10 segundos por persona.
 
-  Toma   Quién habla   Pantalla que se ve          Capa                         Tiempo
-  ----   -----------   -------------------------   --------------------------   -------------
-  1      Eric          la de Eric                  Presentación (:8000)         0:00 - 1:30
-  2      Daniel        la de Daniel                Lógica de negocio (:8001)    1:30 - 3:00
-  3      Ricky         la de Eric, en /nodos/      Datos + PostgreSQL (:8002)   3:00 - 5:00
+  Toma   Quién     Qué se ve                                         Tiempo
+  ----   -------   -----------------------------------------------   -------------
+  1      Eric      Logs del Docker de Eric                           0:00 - 1:30
+  2      Daniel    Logs del Docker de Daniel + crear un deporte      1:30 - 3:00
+  3      Ricardo   Pantalla /nodos/ fija                             3:00 - 5:00
 
-
-CÓMO SE GRABA
--------------
-- Se graba en 3 tomas, con corte entre cada una, y después se unen.
-    Toma 1: Eric comparte su pantalla, muestra su Docker y la página, y habla.  CORTE.
-    Toma 2: Daniel comparte su pantalla y habla.                                 CORTE.
-    Toma 3: Eric vuelve a compartir con http://localhost:8000/nodos/ abierto.
-            Habla solo Ricky. Eric únicamente refresca la página cuando Ricky lo pida.
-- Daniel abre la página desde su PC en http://100.120.214.108:8000
-  (llega a la PC de Eric por Tailscale).
-- Antes de cada toma, tener abierto lo que se va a mostrar: terminal en la carpeta del
-  nodo y navegador en la primera página. Nada de esperar a que cargue.
-- Lo marcado (opcional) se salta si van largos de tiempo.
-
-
-NO TOCAR EN EL VIDEO
---------------------
-- El botón "Inscribir equipo" (aparece en el detalle de un evento). La inscripción de
-  equipos no se muestra en este video.
+Se graba en 3 tomas con corte entre cada una.
 
 
 ANTES DE GRABAR
 ---------------
-[ ] 1. Recomendado: Ricky actualiza su nodo para que no falle nada:
-         git pull
-         cd nodo_datos
-         docker compose up --build -d
-[ ] 2. Los tres en la red de Tailscale de Eric. Levantar en orden:
-       datos (Ricky) -> negocio (Daniel) -> presentación (Eric).
-[ ] 3. Abrir http://localhost:8000/nodos/ : las tres capas "En línea".
-[ ] 4. Cargar estos datos de prueba (la base está vacía). Fechas en el futuro:
-
-       Deportes:      Fútbol, Atletismo
-
-       Sedes:         Estadio Central - Loja - capacidad 5000
-                      Complejo Sur    - Loja - capacidad 1500
-
-       Eventos:       Copa Interuniversitaria - Fútbol    - Estadio Central - 20/01/2027 10:00 - cupo 16
-                      Carrera 5K              - Atletismo - Complejo Sur    - 24/01/2027 07:00 - cupo 2
-
-       Participantes: Ana Torres, Luis Pérez, María Jaramillo (cada uno con su email)
-
-       Inscripción:   Ana Torres en la Carrera 5K
-
-       NO cargar antes (se crea en vivo): inscripción de Luis, sede Polideportivo Este,
-       categoría Sub-17.
-[ ] 5. Ensayar cada toma con cronómetro.
-[ ] 6. Después del ensayo, borrar lo que se creó en vivo para que la toma salga igual.
+[ ] Los tres nodos levantados en orden: datos (Ricardo) -> negocio (Daniel) -> presentación (Eric).
+[ ] http://localhost:8000/nodos/ muestra las tres capas "En línea".
 
 
 ============================================================
 TOMA 1 - ERIC - CAPA DE PRESENTACIÓN - 0:00 a 1:30
-(pantalla de Eric)
 ============================================================
 
-[0:00 - 0:20]  PANTALLA: navegador en http://localhost:8000/nodos/ (las 3 capas en línea)
-  DICE:
+PANTALLA: terminal en la carpeta nodo_presentacion con los logs:
+            docker compose logs -f
+
+DICE ERIC:
+
+[0:00 - 0:25]
   "Hola, somos Eric, Daniel y Ricardo, y este es nuestro sistema de Eventos Deportivos
-  con arquitectura N-Capas. Lo separamos en tres nodos, uno por integrante: yo tengo la
-  capa de presentación, Daniel la lógica de negocio y Ricardo los datos. Aquí se ven
-  las tres capas en línea, cada una con su responsable y su dirección."
+  con arquitectura N-Capas. Lo separamos en tres nodos, uno por integrante, y cada
+  nodo corre en Docker en una PC distinta: yo tengo la capa de presentación, Daniel la
+  lógica de negocio y Ricardo la capa de datos. Las tres PCs se conectan por Tailscale,
+  que nos pone en una misma red privada aunque estemos en casas distintas."
 
-[0:20 - 0:45]  PANTALLA: terminal en la carpeta nodo_presentacion
-                 tailscale status
-                 docker compose ps
-                 type .env
-  DICE:
-  "Cada nodo corre en Docker, en una PC distinta y en casas distintas. Para vernos
-  usamos Tailscale, que nos pone en una misma red privada: aquí están las tres PCs.
-  Mi contenedor es solo la presentación: vistas, formularios y templates. No tiene
-  base de datos; todo lo pide por HTTP al nodo de Daniel, cuya IP está en este .env."
+[0:25 - 0:55]
+  "Esto que se ve son los logs de mi contenedor. Mi capa tiene las vistas, los
+  formularios y los templates, pero no tiene base de datos. Cada vez que alguien abre
+  una página, mi nodo le pide la información por HTTP al nodo de Daniel, y aquí queda
+  registrada cada petición con su respuesta. Si el nodo de Daniel no responde, mi capa
+  muestra un aviso diciendo exactamente qué capa se cayó, en lugar de romperse."
 
-[0:45 - 1:25]  PANTALLA: menú Inscripciones -> Inscribir
-                 1. Participante: Luis Pérez / Evento: Carrera 5K -> Guardar (se ve el número)
-                 2. Inscribir otra vez: María Jaramillo / Carrera 5K -> sale el error de cupo
-  DICE:
-  "Mi funcionalidad son las inscripciones. Inscribo a Luis Pérez en la Carrera 5K...
-  y el número de inscripción se genera solo. La carrera tiene cupo de 2 y ya estaba
-  Ana, así que si inscribo a María... el sistema lo rechaza porque se llenó el cupo.
-  Esa regla no está en mi nodo: la valida el nodo de negocio de Daniel y el mensaje
-  llega hasta aquí. También impide inscribir dos veces a la misma persona y en
-  eventos que ya pasaron."
+[0:55 - 1:25]
+  "Mi funcionalidad son las inscripciones de participantes a los eventos. El número de
+  inscripción se genera solo, y hay reglas: no se puede inscribir dos veces a la misma
+  persona en un evento, no se puede inscribir en eventos que ya pasaron y no se puede
+  pasar el cupo máximo del evento. Esas reglas no están en mi nodo: las valida la capa
+  de negocio y el mensaje llega hasta la pantalla."
 
-[1:25 - 1:30]  DICE: "Ahora Daniel, con la capa de negocio."
+[1:25 - 1:30]
+  "Ahora Daniel, con la capa de negocio."
 
                                    --- CORTE ---
 
 
 ============================================================
 TOMA 2 - DANIEL - CAPA DE LÓGICA DE NEGOCIO - 1:30 a 3:00
-(pantalla de Daniel)
 ============================================================
 
-[1:30 - 1:55]  PANTALLA: terminal en la carpeta nodo_negocio
-                 docker compose ps
-                 type .env
-               y en el navegador http://localhost:8001/api/salud/
-  DICE:
-  "Yo tengo la capa de lógica de negocio, en mi PC. Aquí están los servicios con todas
-  las reglas. Mi nodo recibe lo que pide la presentación de Eric, valida las reglas y
-  le pide los datos al nodo de Ricardo, cuya IP está en mi .env. En salud se ve que
-  mi nodo está bien y que llega a la capa de datos."
+PANTALLA: terminal en la carpeta nodo_negocio con los logs
+            docker compose logs -f
+          y al lado el navegador en http://100.120.214.108:8000
 
-[1:55 - 2:30]  PANTALLA: http://100.120.214.108:8000
-                 1. Sedes -> Crear: Polideportivo Este - Loja - capacidad 1200 -> Guardar
-                 2. Eventos -> Crear: Amistoso de Fútbol - Fútbol - sede Estadio Central -
-                    20/01/2027 10:30 - cupo 20 -> Guardar -> sale el error de choque de horario
-  DICE:
-  "Mis funcionalidades son sedes y categorías. Creo una sede nueva, el Polideportivo
-  Este, con capacidad de 1200. Ahora los eventos no tienen el lugar como texto, sino
-  una sede. Regla: una sede no puede tener dos eventos a la misma hora. Si pongo un
-  amistoso en el Estadio Central el 20 de enero a las 10:30... choca con la Copa
-  Interuniversitaria de las 10:00."
-  (opcional) "Tampoco se puede pasar la capacidad de la sede ni borrar una sede con eventos."
+DICE DANIEL:
 
-[2:30 - 2:55]  PANTALLA: Eventos -> Copa Interuniversitaria -> "Agregar categoría"
-                 1. Sub-17 - cupo 8 -> Guardar
-                 2. "Agregar categoría" otra vez: SUB-17 -> Guardar -> sale el error
-  DICE:
-  "Ahora las categorías, que van dentro de cada evento. En la Copa agrego la categoría
-  Sub-17 con cupo de 8 equipos. Si intento crear otra 'SUB-17' en mayúsculas, la
-  rechaza: el nombre no se repite en el mismo evento aunque cambien mayúsculas,
-  espacios o tildes. Y el cupo de la categoría no puede pasar el del evento."
+[1:30 - 2:00]
+  "Yo tengo la capa de lógica de negocio. Estos son los logs de mi contenedor. Aquí
+  están los servicios con todas las reglas del sistema. Mi nodo recibe lo que pide la
+  presentación de Eric, valida las reglas y, si todo está bien, le pide o le envía los
+  datos al nodo de Ricardo. No tengo pantallas ni base de datos, solo la lógica."
 
-[2:55 - 3:00]  DICE: "Ahora Ricardo, que tiene la base de datos."
+[2:00 - 2:25]  ACCIÓN: Deportes -> Crear -> nombre "Fútbol" -> Guardar
+  "Para que se vea el recorrido, registro un deporte desde la página... y en mis logs
+  aparece la petición que llegó desde la presentación y que yo pasé a la capa de datos.
+  El deporte ya quedó guardado en la base de Ricardo."
+
+[2:25 - 2:55]
+  "Mis funcionalidades son sedes y categorías. Los eventos ahora tienen una sede, con
+  la regla de que una sede no puede tener dos eventos a la misma hora, el cupo del
+  evento no puede pasar la capacidad de la sede y no se borra una sede con eventos.
+  Las categorías van dentro de cada evento, como Sub-17 o Femenino: el nombre no se
+  repite en el mismo evento y su cupo no puede pasar el del evento."
+
+[2:55 - 3:00]
+  "Ahora Ricardo, que tiene la base de datos."
 
                                    --- CORTE ---
 
 
 ============================================================
-TOMA 3 - RICKY - CAPA DE DATOS - 3:00 a 5:00
-(pantalla de Eric en http://localhost:8000/nodos/ ; habla solo Ricky)
+TOMA 3 - RICARDO - CAPA DE DATOS - 3:00 a 5:00
 ============================================================
 
-[3:00 - 3:30]  PANTALLA: /nodos/ con las tres capas en línea
-  DICE RICKY:
-  "Yo soy Ricardo y tengo la capa de datos, la tercera que se ve aquí en línea, en mi
-  PC. Es el único nodo con base de datos: en mi Docker corren dos contenedores,
-  PostgreSQL y la API de datos. Aquí están los modelos y los repositorios. Mi nodo no
-  tiene reglas ni pantallas: solo guarda y entrega la información por HTTP al nodo de
-  Daniel, y nunca habla directo con la presentación."
+PANTALLA: http://localhost:8000/nodos/ fija, con las tres capas en línea.
 
-[3:30 - 4:05]  PANTALLA: /nodos/
-  DICE RICKY:
+DICE RICARDO:
+
+[3:00 - 3:35]
+  "Yo soy Ricardo y tengo la capa de datos, la tercera que se ve aquí en línea. Es el
+  único nodo con base de datos: en mi Docker corren dos contenedores, PostgreSQL y la
+  API de datos. Aquí están los modelos y los repositorios. Mi nodo no tiene reglas ni
+  pantallas: solo guarda y entrega la información por HTTP al nodo de Daniel, y nunca
+  habla directo con la presentación. Así cada capa tiene una sola responsabilidad."
+
+[3:35 - 4:15]
   "Mi primera funcionalidad es Equipos, el módulo que pide la guía del estudiante. La
   hicimos siguiendo el orden de la guía, repartida en las tres capas: en mi nodo el
   modelo Equipo, con nombre, deporte, ciudad y fecha de fundación, su repositorio y su
@@ -162,25 +112,13 @@ TOMA 3 - RICKY - CAPA DE DATOS - 3:00 a 5:00
   fecha de fundación no puede estar en el futuro y no se puede borrar un deporte que
   tiene equipos."
 
-[4:05 - 4:35]  PANTALLA: /nodos/
-  DICE RICKY:
+[4:15 - 4:50]
   "La segunda es Árbitros. Se registran con nombre, documento, deporte y nivel:
   provincial, nacional o internacional, y el documento no se puede repetir. Después se
   asignan a los eventos con dos reglas: un árbitro no puede tener dos eventos a la
   misma hora y solo puede arbitrar eventos de su propio deporte. Tampoco se puede
   eliminar un árbitro que tiene eventos próximos asignados."
 
-[4:35 - 4:55]  PANTALLA: /nodos/ (Ricky apaga y prende su nodo desde su PC, sin compartir)
-                 1. Ricky:  docker compose stop datos   -> Eric refresca: "Capa de Datos - Caído"
-                 2. Ricky:  docker compose start datos  -> esperar 5 s -> Eric refresca: "En línea"
-  DICE RICKY:
-  "Para demostrar que cada capa es independiente, voy a apagar mi nodo... y la
-  presentación avisa exactamente qué capa cayó: la de datos. Lo vuelvo a levantar...
-  y todo sigue funcionando."
-  (Si prefieren no apagar nada, Ricky dice en su lugar: "Si mi nodo se cae, esta
-  pantalla avisa exactamente que cayó la capa de datos, y al levantarlo otra vez todo
-  sigue funcionando sin tocar los otros dos nodos.")
-
-[4:55 - 5:00]  DICE RICKY:
+[4:50 - 5:00]
   "Ese fue nuestro sistema de eventos deportivos en tres capas, cada una en su propia
   PC y en Docker. Gracias."
