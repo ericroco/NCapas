@@ -34,7 +34,7 @@ No sirve tener una red de Tailscale propia y compartir la máquina: así Eric ve
    ```
    tailscale login
    ```
-   Se abre el navegador: entrar con la cuenta invitada y, si pregunta a qué red entrar, elegir **la red de Eric** (aparece con el Gmail de Eric).
+   Se abre el navegador: entrar con **la cuenta con la que aceptaron la invitación** (puede no ser su correo personal) y, si pregunta a qué red entrar, elegir **la red de Eric** (aparece con el Gmail de Eric). Con otra cuenta la PC queda fuera de la red.
 4. Si ya tenían Tailscale con su propia red, quedarse en la de Eric:
    ```
    tailscale switch --list
@@ -91,8 +91,7 @@ No sirve tener una red de Tailscale propia y compartir la máquina: así Eric ve
 ## PC de Eric — nodo de presentación (8000) y red central
 
 - [x] Crear la red de Tailscale (Eric es el dueño). MagicDNS activado.
-- [x] Invitar a Daniel.
-- [ ] Confirmar que Ricardo esté invitado (consola de Tailscale → Users → Invite external users).
+- [x] Invitar a Daniel y a Ricardo (los dos ya aceptaron).
 - [ ] En la consola de Tailscale → Machines: tienen que aparecer las 3 PCs. Si alguna dice "Needs approval", aprobarla.
 - [x] Abrir el puerto 8000 en el firewall.
 - [x] Crear `nodo_presentacion/.env` y levantar el nodo.
